@@ -72,12 +72,15 @@ pub fn build(app: &Application) {
     if stack.child_by_name(&page).is_some() {
         stack.set_visible_child_name(&page);
     }
+
+    let auto = Rc::new(Cell::new(!header_visible));
+
     window.connect_close_request({
-        let (state, stack, toggle) = (
+        let (state, stack, toggle, auto) = (
             state.clone(),
             stack.clone(),
             header.toggle.clone(),
-            //header.bar.clone(),
+            auto.clone(),
         );
         move |win| {
             let mut s = state.borrow_mut();
@@ -88,7 +91,7 @@ pub fn build(app: &Application) {
                 s.height = win.height();
             }
             s.sidebar_visible = toggle.is_active();
-            s.header_visible = header.bar.is_visible();
+            s.header_visible = !auto.get();
             if let Some(name) = stack.visible_child_name() {
                 s.page = name.to_string();
             }
@@ -127,6 +130,20 @@ pub fn build(app: &Application) {
             });
         }
     });
+
+    //connect_close_request
+    let toggle_header = gio::ActionEntry::builder("toggle-header")
+        .activate({
+            let (rev, auto) = (header_rev.clone(), auto.clone());
+            move |_app: &Application, _, _| {
+                auto.set(!auto.get()); // true = hidden, hover-reveal
+                rev.set_reveal_child(!auto.get());
+            }
+        })
+        .build();
+    app.add_action_entries([toggle_header]);
+    app.set_accels_for_action("app.toggle-header", &["<Ctrl><Shift>h"]);
+
     let focus_search = gio::ActionEntry::builder("focus-search")
         .activate({
             let (search, header_rev) = (header.search.clone(), header_rev.clone());

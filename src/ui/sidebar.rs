@@ -4,7 +4,8 @@ use super::state::{CustomPage, Shared};
 use gtk::prelude::*;
 use gtk::{
     glib, Align, Box as GtkBox, Button, Entry, Image, Label, ListBox, ListBoxRow, Orientation,
-    Revealer, RevealerTransitionType, SelectionMode, Separator, Stack, Window,
+    PolicyType, Revealer, RevealerTransitionType, ScrolledWindow, SelectionMode, Separator, Stack,
+    Window,
 };
 use std::rc::Rc;
 
@@ -297,8 +298,8 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
         .build();
 
     let column = GtkBox::new(Orientation::Vertical, 0);
-    column.set_width_request(200);
-    column.add_css_class("sidebar-col");
+    //    column.set_width_request(200);
+    //    column.add_css_class("sidebar-col");
     column.append(&title);
 
     // Built-in groups.
@@ -351,12 +352,12 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
     });
     column.append(&add);
 
-    // Spacer pushes the footer to the bottom.
-    let spacer = GtkBox::new(Orientation::Vertical, 0);
-    spacer.set_vexpand(true);
-    column.append(&spacer);
-    column.append(&divider());
-    column.append(&footer);
+    //    // Spacer pushes the footer to the bottom.
+    //    let spacer = GtkBox::new(Orientation::Vertical, 0);
+    //    spacer.set_vexpand(true);
+    //    column.append(&spacer);
+    //    column.append(&divider());
+    //    column.append(&footer);
 
     // Selecting a row: open its page and clear selection in the other lists.
     for list in &lists {
@@ -389,10 +390,31 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
         .unwrap_or_else(|| "home".into());
     select_by_name(&lists, &start);
 
+    //    let scroller = ScrolledWindow::builder()
+    //        .hscrollbar_policy(PolicyType::Never) // vertical scrolling only
+    //        .vexpand(true)
+    //        .child(&column)
+    //        .build();
+
+    let outer = GtkBox::new(Orientation::Vertical, 0);
+    outer.add_css_class("sidebar-col");
+    outer.set_width_request(200);
+
+    // `column` now holds: title, groups, custom pages, "New page" button
+    let scroller = ScrolledWindow::builder()
+        .hscrollbar_policy(PolicyType::Never)
+        .vexpand(true)
+        .child(&column)
+        .build();
+
+    outer.append(&scroller);
+    outer.append(&divider());
+    outer.append(&footer);
+
     Revealer::builder()
         .transition_type(RevealerTransitionType::SlideRight)
         .transition_duration(250)
         .reveal_child(true)
-        .child(&column)
+        .child(&outer) // was &column
         .build()
 }
