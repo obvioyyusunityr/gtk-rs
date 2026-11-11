@@ -390,12 +390,6 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
         .unwrap_or_else(|| "home".into());
     select_by_name(&lists, &start);
 
-    //    let scroller = ScrolledWindow::builder()
-    //        .hscrollbar_policy(PolicyType::Never) // vertical scrolling only
-    //        .vexpand(true)
-    //        .child(&column)
-    //        .build();
-
     let outer = GtkBox::new(Orientation::Vertical, 0);
     outer.add_css_class("sidebar-col");
     outer.set_width_request(200);

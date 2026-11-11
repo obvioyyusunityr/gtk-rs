@@ -1,0 +1,24 @@
+import { Switch, SpinBox, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export component SettingsWindow inherits Window {
+    title: "Settings";
+    in-out property <bool> dark;
+    in-out property <bool> devtools;
+    in-out property <int> zoom-percent: 100;
+    callback changed();
+
+    VerticalBox {
+        HorizontalBox {
+            Text { text: "Dark theme"; horizontal-stretch: 1; }
+            Switch { checked <=> root.dark; toggled => { root.changed(); } }
+        }
+        HorizontalBox {
+            Text { text: "Developer tools"; horizontal-stretch: 1; }
+            Switch { checked <=> root.devtools; toggled => { root.changed(); } }
+        }
+        HorizontalBox {
+            Text { text: "Page zoom (%)"; horizontal-stretch: 1; }
+            SpinBox { value <=> root.zoom-percent; minimum: 50; maximum: 300; edited => { root.changed(); } }
+        }
+    }
+}

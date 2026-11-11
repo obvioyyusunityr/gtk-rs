@@ -1,3 +1,4 @@
+//src/ui/settings.rs
 use super::state::Shared;
 use gtk::prelude::*;
 use gtk::{

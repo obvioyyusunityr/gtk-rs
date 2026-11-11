@@ -95,7 +95,8 @@ pub fn build(revealer: &Revealer, stack: &Stack, state: &Shared) -> Header {
 
     // Search entry.
     let search = SearchEntry::builder()
-        .placeholder_text("Search ( >page  @data )")
+        //.placeholder_text("Search ( >page  @data )")
+        .placeholder_text("Search ")
         .width_request(300)
         .build();
 
