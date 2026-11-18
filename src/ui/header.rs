@@ -118,6 +118,7 @@ pub fn build(revealer: &Revealer, stack: &Stack, state: &Shared) -> Header {
     });
 
     let bar = HeaderBar::new();
+    bar.add_css_class("chrome");
     bar.pack_start(&toggle);
     bar.pack_start(&nav);
     bar.pack_end(&menu::build());
@@ -125,13 +126,15 @@ pub fn build(revealer: &Revealer, stack: &Stack, state: &Shared) -> Header {
     bar.pack_end(&notifications.button);
     //bar.set_title_widget(Some(&search));
 
-    let clamp = adw::Clamp::builder()
-        .maximum_size(300)
-        .tightening_threshold(200)
-        .hexpand(true)
-        .child(&search)
-        .build();
-    bar.set_title_widget(Some(&clamp));
+    // Plain GTK replacement for adw::Clamp: the entry fills up to 300px,
+    // centered in the title area.
+    search.set_hexpand(true);
+    let holder = GtkBox::new(Orientation::Horizontal, 0);
+    holder.set_hexpand(true);
+    holder.set_halign(gtk::Align::Center);
+    holder.set_width_request(300);
+    holder.append(&search);
+    bar.set_title_widget(Some(&holder));
 
     Header {
         bar,

@@ -25,18 +25,6 @@ pub fn build() -> MenuButton {
 
 /// Register the actions the menu items point at, plus keyboard shortcuts.
 pub fn install_actions(app: &Application, window: &ApplicationWindow, stack: &Stack) {
-    //    let toggle_header = gio::ActionEntry::builder("toggle-header")
-    //    page
-    //        .activate({
-    //            let window = window.clone();
-    //            move |_app: &Application, _, _| {
-    //                if let Some(bar) = window.titlebar() {
-    //                    bar.set_visible(!bar.is_visible());
-    //                }
-    //            }
-    //        })
-    //        .build();
-
     app.set_accels_for_action("app.toggle-header", &["<Ctrl><Shift>h", "F10"]);
 
     // Reload whichever page is currently visible.

@@ -1,13 +1,76 @@
 //src/ui/style.rs
 use gtk::{gdk, CssProvider};
 
-const CSS: &str = "
-    button.sidebar-toggle:checked { background: #3584e4; color: white; }
-    button.sidebar-toggle:active  { background: #1c71d8; color: white; }
+// ---------------------------------------------------------------------------
+// Presets offered in Settings
+// ---------------------------------------------------------------------------
+
+pub const CHROME_PRESETS: &[&str] = &[
+    "#1e1e2e", "#2b3a55", "#1f3d36", "#3b2a4a", "#4a2c2a", "#e8e4db", "#dfe6ee",
+];
+pub const ACCENT_PRESETS: &[&str] = &[
+    "#3584e4", "#33b074", "#e5a50a", "#e66100", "#9141ac", "#e01b24",
+];
+
+/// The header's own controls. Child combinators (`>`) matter: a plain
+/// `headerbar.chrome button` would also hit buttons inside its popovers.
+const HEADER_BUTTONS: &[&str] = &[
+    "box.start > button",
+    "box.end > button",
+    ".linked > button",
+    "menubutton > button",
+    "windowcontrols > button",
+];
+
+// ---------------------------------------------------------------------------
+// Static CSS (defaults that follow the GTK theme)
+// ---------------------------------------------------------------------------
+
+const BASE_CSS: &str = r#"
+button.sidebar-toggle:checked { background: #3584e4; color: white; }
+button.sidebar-toggle:active  { background: #1c71d8; color: white; }
+
+.app-bg { background: @theme_bg_color; }
+headerbar.chrome {
+    background: @theme_bg_color;
+    background-image: none;
+    box-shadow: none;
+    border: none;
+}
+
+/* Rounded page area, inset from the header/sidebar colour. */
+.content-card {
+    border-radius: 14px;
+    background: @theme_base_color;
+    color: @theme_fg_color;
+}
+
+.sidebar-col list { background: none; }
 .sidebar-col separator {
     background: #333333;
     min-height: 1px;
 }
+
+button.swatch {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: 999px;
+    border: 2px solid alpha(currentColor, 0.25);
+}
+
+.avatar {
+    border-radius: 999px;
+    color: white;
+    font-weight: bold;
+}
+.avatar-0 { background: #3584e4; }
+.avatar-1 { background: #33b074; }
+.avatar-2 { background: #e5a50a; }
+.avatar-3 { background: #e66100; }
+.avatar-4 { background: #9141ac; }
+.avatar-5 { background: #865e3c; }
+
 .notif-badge {
     background: #e01b24;
     color: white;
@@ -18,15 +81,163 @@ const CSS: &str = "
     font-size: 10px;
     font-weight: bold;
 }
-";
+"#;
 
-/// Load the app's CSS for the whole display.
+// ---------------------------------------------------------------------------
+// User colour templates. %NAME% placeholders are filled in by `set_colors`.
+// ---------------------------------------------------------------------------
+
+/// Header + sidebar colour. %BG%/%FG% are the colour and a readable text
+/// colour; %BTN% etc. are selector lists built from HEADER_BUTTONS.
+const CHROME_CSS: &str = r#"
+.app-bg, headerbar.chrome { background: %BG%; background-image: none; }
+headerbar.chrome { color: %FG%; }
+.sidebar-col { color: %FG%; }
+.sidebar-col separator { background: alpha(%FG%, 0.18); }
+
+/* Popovers keep the normal theme colours. */
+headerbar.chrome popover, headerbar.chrome popover > contents { color: @theme_fg_color; }
+
+/* Header controls: transparent, drawn straight on the chrome colour. */
+%BTN%, %ICON%, %TEXT% { color: %FG%; }
+%BTN% { background: none; box-shadow: none; }
+%HOVER% { background: alpha(%FG%, 0.15); }
+%PRESS% { background: alpha(%FG%, 0.25); }
+
+headerbar.chrome label.notif-badge,
+headerbar.chrome label.avatar { color: #ffffff; }
+"#;
+
+/// Accent colour. %BG%/%FG% are the colour and a readable text colour.
+const ACCENT_CSS: &str = r#"
+button.sidebar-toggle:checked,
+headerbar.chrome button.sidebar-toggle:checked,
+button.suggested-action,
+switch:checked { background: %BG%; background-image: none; color: %FG%; }
+.navigation-sidebar row:selected { background: alpha(%BG%, 0.3); }
+"#;
+
+thread_local! {
+    /// The user's colours; rewritten whenever a colour setting changes.
+    static COLORS: CssProvider = CssProvider::new();
+}
+
+// ---------------------------------------------------------------------------
+// Colour helpers
+// ---------------------------------------------------------------------------
+
+/// CSS class that paints a swatch button with `hex`.
+pub fn swatch_class(hex: &str) -> String {
+    format!("sw-{}", hex.trim_start_matches('#'))
+}
+
+pub fn to_hex(c: &gdk::RGBA) -> String {
+    let b = |v: f32| (v * 255.0).round() as u8;
+    format!("#{:02x}{:02x}{:02x}", b(c.red()), b(c.green()), b(c.blue()))
+}
+
+/// Black or white, whichever is readable on `c`.
+fn readable_on(c: &gdk::RGBA) -> &'static str {
+    let lum = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue();
+    if lum > 0.6 {
+        "#1e1e1e"
+    } else {
+        "#ffffff"
+    }
+}
+
+/// Comma-separated selectors for every header control, with `suffix` appended.
+fn header_selectors(suffix: &str) -> String {
+    HEADER_BUTTONS
+        .iter()
+        .map(|b| format!("headerbar.chrome {b}{suffix}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// One `.sw-xxxxxx` rule per preset colour.
+fn swatch_css() -> String {
+    CHROME_PRESETS
+        .iter()
+        .chain(ACCENT_PRESETS)
+        .map(|h| {
+            format!(
+                ".{} {{ background: {h}; background-image: none; }}\n",
+                swatch_class(h)
+            )
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+/// Apply (or clear, with None) the header/sidebar colour and the accent colour.
+pub fn set_colors(chrome: Option<&str>, accent: Option<&str>) {
+    let mut css = String::new();
+
+    if let Some(c) = chrome.and_then(|h| gdk::RGBA::parse(h).ok()) {
+        css += &CHROME_CSS
+            .replace("%BG%", &to_hex(&c))
+            .replace("%FG%", readable_on(&c))
+            .replace("%BTN%", &header_selectors(""))
+            .replace("%ICON%", &header_selectors(" image"))
+            .replace("%TEXT%", &header_selectors(" label"))
+            .replace("%HOVER%", &header_selectors(":hover:not(:checked)"))
+            .replace("%PRESS%", &header_selectors(":active:not(:checked)"));
+    }
+
+    if let Some(c) = accent.and_then(|h| gdk::RGBA::parse(h).ok()) {
+        css += &ACCENT_CSS
+            .replace("%BG%", &to_hex(&c))
+            .replace("%FG%", readable_on(&c));
+    }
+
+    COLORS.with(|p| p.load_from_string(&css));
+}
+
+/// True when the GTK theme is currently dark.
+pub fn is_dark() -> bool {
+    gtk::Settings::default().is_some_and(|s| match s.gtk_interface_color_scheme() {
+        gtk::InterfaceColorScheme::Dark => true,
+        gtk::InterfaceColorScheme::Light => false,
+        // Default / Unsupported: no preference, judge by the theme name.
+        _ => s
+            .gtk_theme_name()
+            .is_some_and(|n| n.to_lowercase().contains("dark")),
+    })
+}
+
+/// Force the dark or light variant of the GTK theme.
+pub fn set_dark(on: bool) {
+    if let Some(s) = gtk::Settings::default() {
+        s.set_gtk_interface_color_scheme(if on {
+            gtk::InterfaceColorScheme::Dark
+        } else {
+            gtk::InterfaceColorScheme::Light
+        });
+    }
+}
+
+/// Load the app's CSS for the whole display. Call once at startup.
 pub fn load() {
-    let provider = CssProvider::new();
-    provider.load_from_string(CSS);
+    let display = gdk::Display::default().expect("no display");
+
+    let base = CssProvider::new();
+    base.load_from_string(&format!("{BASE_CSS}{}", swatch_css()));
     gtk::style_context_add_provider_for_display(
-        &gdk::Display::default().expect("no display"),
-        &provider,
+        &display,
+        &base,
         gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
     );
+
+    // Added second, so the user's colours win over the defaults above.
+    COLORS.with(|p| {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            p,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+    });
 }

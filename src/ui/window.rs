@@ -3,15 +3,28 @@ use super::state;
 use super::{header, menu, pages, sidebar, style};
 use gtk::glib;
 use gtk::prelude::*;
-use gtk::{gio, Application, ApplicationWindow, Box as GtkBox, Orientation, Separator};
+use gtk::{gio, Application, ApplicationWindow, Box as GtkBox, Orientation};
 use gtk::{EventControllerMotion, PropagationPhase, Revealer, RevealerTransitionType};
 use std::{cell::Cell, rc::Rc};
+
+/// Mirror the GTK theme's dark state as a `dark` CSS class on the window.
+fn sync_dark_class(window: &ApplicationWindow) {
+    if style::is_dark() {
+        window.add_css_class("dark");
+    } else {
+        window.remove_css_class("dark");
+    }
+}
 
 //assemble every  piece to main window
 pub fn build(app: &Application) {
     style::load();
 
     let state = state::load();
+    {
+        let s = state.borrow();
+        style::set_colors(s.chrome_color.as_deref(), s.accent_color.as_deref());
+    }
     let stack = pages::build(&state);
     let revealer = sidebar::build(&stack, &state);
     let header = header::build(&revealer, &stack, &state);
@@ -34,12 +47,15 @@ pub fn build(app: &Application) {
     card.add_css_class("content-card");
     card.set_overflow(gtk::Overflow::Hidden);
     card.set_hexpand(true);
+    // Inset from the window edge so the rounded corners show against the
+    // header/sidebar colour.
+    card.set_margin_end(8);
+    card.set_margin_bottom(8);
     card.append(&stack);
 
     let content = GtkBox::new(Orientation::Horizontal, 0);
     content.add_css_class("app-bg");
     content.append(&revealer);
-    content.append(&Separator::new(Orientation::Vertical));
     content.append(&card);
 
     let header_visible = state.borrow().header_visible;
@@ -50,6 +66,18 @@ pub fn build(app: &Application) {
         .reveal_child(header_visible)
         .child(&header.bar)
         .build();
+
+    // Keep the card's top and left edges tidy as the header / sidebar come and go.
+    let round_top = {
+        let card = card.clone();
+        move |header_shown: bool| card.set_margin_top(if header_shown { 0 } else { 8 })
+    };
+    round_top(header_visible);
+    header_rev.connect_reveal_child_notify(move |r| round_top(r.reveals_child()));
+    header.toggle.connect_active_notify({
+        let card = card.clone();
+        move |t| card.set_margin_start(if t.is_active() { 0 } else { 8 })
+    });
 
     let root = GtkBox::new(Orientation::Vertical, 0);
     root.append(&header_rev);
@@ -69,6 +97,7 @@ pub fn build(app: &Application) {
     }
 
     header.toggle.set_active(sidebar);
+    card.set_margin_start(if sidebar { 0 } else { 8 });
     if stack.child_by_name(&page).is_some() {
         stack.set_visible_child_name(&page);
     }
@@ -157,25 +186,23 @@ pub fn build(app: &Application) {
     app.set_accels_for_action("app.focus-search", &["<Ctrl>k", "<Ctrl>f"]);
 
     header_rev.add_controller(leave);
-    let manager = adw::StyleManager::default();
-    let apply = {
-        let window = window.clone();
-        move |m: &adw::StyleManager| {
-            if m.is_dark() {
-                window.add_css_class("dark");
-            } else {
-                window.remove_css_class("dark");
-            }
-        }
-    };
     //close_request
-    apply(&manager);
+    sync_dark_class(&window);
     println!(
         "dark={} classes={:?}",
-        manager.is_dark(),
+        style::is_dark(),
         window.css_classes()
     );
-    manager.connect_dark_notify(move |m| apply(m));
+    if let Some(settings) = gtk::Settings::default() {
+        settings.connect_gtk_interface_color_scheme_notify({
+            let window = window.clone();
+            move |_| sync_dark_class(&window)
+        });
+        settings.connect_gtk_theme_name_notify({
+            let window = window.clone();
+            move |_| sync_dark_class(&window)
+        });
+    }
 
     menu::install_actions(app, &window, &stack);
 

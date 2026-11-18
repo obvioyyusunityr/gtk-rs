@@ -1,4 +1,4 @@
-use adw::prelude::*;
+use gtk::prelude::*;
 use gtk::{
     Align, Box as GtkBox, Button, Entry, Image, Label, ListBox, MenuButton, Orientation, Popover,
     Revealer, SelectionMode, Separator,
@@ -7,14 +7,46 @@ use std::rc::Rc;
 
 use super::state::Shared;
 
+/// Round avatar with the account's initial, a stand-in for `adw::Avatar`.
+fn avatar(size: i32, text: Option<&str>) -> Label {
+    let l = Label::builder()
+        .halign(Align::Center)
+        .valign(Align::Center)
+        .width_request(size)
+        .height_request(size)
+        .css_classes(["avatar"])
+        .build();
+    set_avatar_text(&l, text);
+    l
+}
+
+fn set_avatar_text(avatar: &Label, text: Option<&str>) {
+    for i in 0..6 {
+        avatar.remove_css_class(&format!("avatar-{i}"));
+    }
+    let text = text.unwrap_or("").trim();
+    let initial = text
+        .chars()
+        .next()
+        .map(|c| c.to_uppercase().to_string())
+        .unwrap_or_else(|| "?".into());
+    avatar.set_label(&initial);
+    // Same name -> same colour.
+
+    let hash = text
+        .bytes()
+        .fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
+    avatar.add_css_class(&format!("avatar-{}", hash % 6));
+}
+
 #[derive(Clone)]
 pub struct Accounts {
     pub button: MenuButton,
     state: Shared,
     popover: Popover,
     list: ListBox,
-    small_avatar: adw::Avatar,
-    big_avatar: adw::Avatar,
+    small_avatar: Label,
+    big_avatar: Label,
     name: Label,
     sign_out: Button,
     on_change: Rc<dyn Fn(Option<String>)>,
@@ -23,8 +55,8 @@ pub struct Accounts {
 impl Accounts {
     /// `on_change` runs whenever the active account changes (None = signed out).
     pub fn new(state: &Shared, on_change: impl Fn(Option<String>) + 'static) -> Self {
-        let small_avatar = adw::Avatar::new(24, None, true);
-        let big_avatar = adw::Avatar::new(48, None, true);
+        let small_avatar = avatar(24, None);
+        let big_avatar = avatar(48, None);
 
         let name = Label::builder()
             .halign(Align::Start)
@@ -153,8 +185,8 @@ impl Accounts {
 
         self.name
             .set_label(active.as_deref().unwrap_or("Signed out"));
-        self.small_avatar.set_text(active.as_deref());
-        self.big_avatar.set_text(active.as_deref());
+        set_avatar_text(&self.small_avatar, active.as_deref());
+        set_avatar_text(&self.big_avatar, active.as_deref());
         self.sign_out.set_sensitive(active.is_some());
 
         while let Some(child) = self.list.first_child() {
@@ -162,7 +194,7 @@ impl Accounts {
         }
         for acc in accounts {
             let label_box = GtkBox::new(Orientation::Horizontal, 8);
-            label_box.append(&adw::Avatar::new(24, Some(&acc), true));
+            label_box.append(&avatar(24, Some(&acc)));
             label_box.append(
                 &Label::builder()
                     .label(&acc)

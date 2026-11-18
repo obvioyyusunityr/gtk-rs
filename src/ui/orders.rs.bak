@@ -1,0 +1,160 @@
+use gtk::glib::BoxedAnyObject;
+use gtk::prelude::*;
+use gtk::{
+    gio, glib, ColumnView, ColumnViewColumn, CustomFilter, CustomSorter, FilterChange,
+    FilterListModel, Label, ListItem, ScrolledWindow, SearchEntry, SignalListItemFactory,
+    SingleSelection, SortListModel,
+};
+use std::{
+    cell::{Ref, RefCell},
+    rc::Rc,
+};
+
+#[derive(Clone)]
+pub struct Order {
+    pub id: u32,
+    pub customer: String,
+    pub status: String,
+    pub total_cents: i64, // money as integer cents
+}
+
+fn money(cents: i64) -> String {
+    format!("{}.{:02}", cents / 100, cents % 100)
+}
+
+/// One text column. `get` turns a row into the cell text, `cmp` sorts it.
+fn column(
+    title: &str,
+    right_align: bool,
+    get: impl Fn(&Order) -> String + 'static,
+    cmp: impl Fn(&Order, &Order) -> std::cmp::Ordering + 'static,
+) -> ColumnViewColumn {
+    let factory = SignalListItemFactory::new();
+    factory.connect_setup(move |_, item| {
+        let item = item.downcast_ref::<ListItem>().unwrap();
+        let label = Label::builder()
+            .xalign(if right_align { 1.0 } else { 0.0 })
+            .margin_start(8)
+            .margin_end(8)
+            .build();
+        item.set_child(Some(&label));
+    });
+    factory.connect_bind(move |_, item| {
+        let item = item.downcast_ref::<ListItem>().unwrap();
+        let obj = item.item().and_downcast::<BoxedAnyObject>().unwrap();
+        let row: Ref<Order> = obj.borrow();
+        let label = item.child().and_downcast::<Label>().unwrap();
+        label.set_label(&get(&row));
+    });
+
+    let sorter = CustomSorter::new(move |a, b| {
+        let a = a
+            .downcast_ref::<BoxedAnyObject>()
+            .unwrap()
+            .borrow::<Order>();
+        let b = b
+            .downcast_ref::<BoxedAnyObject>()
+            .unwrap()
+            .borrow::<Order>();
+        cmp(&a, &b).into()
+    });
+
+    let col = ColumnViewColumn::new(Some(title), Some(factory));
+    col.set_sorter(Some(&sorter));
+    col.set_resizable(true);
+    col
+}
+
+pub fn build() -> (gtk::Box, gio::ListStore) {
+    let store = gio::ListStore::new::<BoxedAnyObject>();
+
+    // Filtering
+    let query = Rc::new(RefCell::new(String::new()));
+    let filter = CustomFilter::new({
+        let query = query.clone();
+        move |obj| {
+            let o = obj
+                .downcast_ref::<BoxedAnyObject>()
+                .unwrap()
+                .borrow::<Order>();
+            let q = query.borrow().to_lowercase();
+            q.is_empty()
+                || o.customer.to_lowercase().contains(&q)
+                || o.status.to_lowercase().contains(&q)
+                || o.id.to_string().contains(&q)
+        }
+    });
+    let filtered = FilterListModel::new(Some(store.clone()), Some(filter.clone()));
+
+    // View, columns, then sorting (needs the view's own sorter)
+    let view = ColumnView::new(None::<SingleSelection>);
+    view.set_show_row_separators(true);
+    view.append_column(&column(
+        "ID",
+        true,
+        |o| o.id.to_string(),
+        |a, b| a.id.cmp(&b.id),
+    ));
+    view.append_column(&column(
+        "Customer",
+        false,
+        |o| o.customer.clone(),
+        |a, b| a.customer.cmp(&b.customer),
+    ));
+    view.append_column(&column(
+        "Status",
+        false,
+        |o| o.status.clone(),
+        |a, b| a.status.cmp(&b.status),
+    ));
+    view.append_column(&column(
+        "Total",
+        true,
+        |o| money(o.total_cents),
+        |a, b| a.total_cents.cmp(&b.total_cents),
+    ));
+
+    let sorted = SortListModel::new(Some(filtered), view.sorter());
+    view.set_model(Some(&SingleSelection::new(Some(sorted))));
+
+    // Open a row (Enter or double-click)
+    view.connect_activate(|view, pos| {
+        if let Some(obj) = view
+            .model()
+            .and_then(|m| m.item(pos))
+            .and_downcast::<BoxedAnyObject>()
+        {
+            let o: Ref<Order> = obj.borrow();
+            println!("open order {}", o.id);
+        }
+    });
+
+    // Search box above the table
+    let search = SearchEntry::builder()
+        .placeholder_text("Filter orders")
+        .margin_bottom(6)
+        .build();
+    search.connect_search_changed(move |e| {
+        *query.borrow_mut() = e.text().to_string();
+        filter.changed(FilterChange::Different);
+    });
+
+    let scroller = ScrolledWindow::builder()
+        .vexpand(true)
+        .hexpand(true)
+        .child(&view)
+        .build();
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    page.set_margin_top(12);
+    page.set_margin_start(12);
+    page.set_margin_end(12);
+    page.append(&search);
+    page.append(&scroller);
+    (page, store)
+}
+
+/// Replace the table's rows (call with data from your API).
+pub fn set_rows(store: &gio::ListStore, rows: Vec<Order>) {
+    let objs: Vec<BoxedAnyObject> = rows.into_iter().map(BoxedAnyObject::new).collect();
+    store.splice(0, store.n_items(), &objs);
+}

@@ -14,7 +14,9 @@ pub struct State {
     pub sidebar_visible: bool,
     pub header_visible: bool,
     pub page: String,
-    pub dark: Option<bool>, // None = follow the system
+    pub dark: Option<bool>,           // None = follow the system
+    pub chrome_color: Option<String>, // header + sidebar background (hex)
+    pub accent_color: Option<String>, // toggle, selection, switches (hex)
     pub devtools: bool,
     pub zoom: f64,
     pub accounts: Vec<String>,
@@ -31,6 +33,8 @@ impl Default for State {
             sidebar_visible: true,
             page: "home".into(),
             dark: None,
+            chrome_color: None,
+            accent_color: None,
             devtools: true,
             zoom: 1.0,
             accounts: Vec::new(),

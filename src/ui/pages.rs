@@ -1,6 +1,7 @@
 // src/ui/pages.rs
 // single source truth: the sidebar rows and the stack pages are both
 // ge from this table in this order
+//use super::orders;
 use super::settings;
 use super::state::CustomPage;
 use super::state::Shared;
@@ -179,6 +180,11 @@ pub fn build(state: &Shared) -> Stack {
         "Settings",
     );
 
+    //    // Native Orders table
+    //    let (orders_page, orders_store) = orders::build();
+    //    orders::set_rows(&orders_store, sample_orders()); // replace with API data later
+    //    stack.add_titled(&orders_page, Some("orders"), "Orders");
+
     stack.connect_visible_child_notify(|stack| {
         let Some(name) = stack.visible_child_name() else {
             return;
@@ -215,3 +221,15 @@ fn load_visible_page(stack: &Stack) {
         webview.load_uri(page.url);
     }
 }
+
+//fn sample_orders() -> Vec<orders::Order> {
+//    let status = ["Paid", "Pending", "Shipped", "Refunded"];
+//    (1..=50)
+//        .map(|i| orders::Order {
+//            id: 1000 + i,
+//            customer: format!("Customer {}", (i * 7) % 13),
+//            status: status[(i % 4) as usize].to_string(),
+//            total_cents: 1999 + (i as i64) * 351,
+//        })
+//        .collect()
+//}
