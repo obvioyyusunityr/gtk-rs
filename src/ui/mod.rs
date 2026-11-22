@@ -1,6 +1,7 @@
 //src/ui/mod.rs
 pub mod accounts;
 mod header;
+pub mod icons;
 mod menu;
 mod notifications;
 mod pages;

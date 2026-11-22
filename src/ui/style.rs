@@ -38,6 +38,16 @@ headerbar.chrome {
     border: none;
 }
 
+.app-title {
+font-family: "Thedus", sans-serif;
+font-size: 30px;
+font-weight: normal;
+letter-spacing: 1px;
+color: #3584e4;
+}
+
+window.dark .file-icon { filter: invert(1); }
+
 /* Rounded page area, inset from the header/sidebar colour. */
 .content-card {
     border-radius: 14px;

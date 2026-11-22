@@ -153,7 +153,8 @@ fn make_row(page: &Page) -> ListBoxRow {
     content.set_margin_top(8);
     content.set_margin_bottom(8);
     content.set_margin_start(8);
-    content.append(&Image::from_icon_name(page.icon));
+    //content.append(&Image::from_icon_name(page.icon));
+    content.append(&super::icons::icon(page.icon));
     content.append(&Label::new(Some(page.title.trim())));
 
     let row = ListBoxRow::new();
@@ -289,7 +290,7 @@ fn walk(w: &gtk::Widget, q: &str) {
 
 pub fn build(stack: &Stack, state: &Shared) -> Revealer {
     let title = Label::builder()
-        .label("Duck Finance Management")
+        .label("Duck Finance ")
         .halign(Align::Start)
         .margin_top(14)
         .margin_bottom(10)
@@ -336,13 +337,18 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
     column.append(&custom_div);
     column.append(&custom);
 
+    let add_content = GtkBox::new(Orientation::Horizontal, 8);
+    add_content.set_halign(Align::Center);
+    add_content.append(&Image::from_icon_name("list-add-symbolic"));
+    add_content.append(&Label::new(Some("New page")));
+
     let add = Button::builder()
-        .label("New page")
-        .icon_name("list-add-symbolic")
+        .child(&add_content)
         .css_classes(["flat"])
         .margin_start(4)
         .margin_end(4)
         .build();
+
     add.connect_clicked({
         let (custom, stack, state) = (custom.clone(), stack.clone(), state.clone());
         move |b| {

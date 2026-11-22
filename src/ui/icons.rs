@@ -1,0 +1,64 @@
+use gtk::gdk_pixbuf::Pixbuf;
+use gtk::prelude::*;
+use gtk::{gdk, gio, glib, Align, Image, Picture, Widget};
+
+/// Pixel size for file icons (symbolic theme icons are 16).
+const ICON_PX: i32 = 20;
+
+/// Images compiled into the binary, referenced as "embedded:<name>".
+fn embedded(name: &str) -> Option<&'static [u8]> {
+    match name {
+        "rider" => Some(include_bytes!("../../assets/bike-rider-black-icon.png")),
+        _ => None,
+    }
+}
+
+fn from_pixbuf(pixbuf: &Pixbuf) -> Widget {
+    let texture = gdk::Texture::for_pixbuf(pixbuf);
+    let pic = Picture::for_paintable(&texture);
+    pic.set_can_shrink(false); // natural size = the already-scaled pixbuf
+    pic.set_halign(Align::Center);
+    pic.set_valign(Align::Center);
+    pic.set_hexpand(false);
+    pic.set_vexpand(false);
+    pic.add_css_class("file-icon");
+    pic.upcast()
+}
+
+fn missing() -> Widget {
+    Image::from_icon_name("image-missing").upcast()
+}
+
+/// Theme icon name, "embedded:<name>", or a file path ("/..." or "~/...").
+pub fn icon(name: &str) -> Widget {
+    if let Some(key) = name.strip_prefix("embedded:") {
+        let Some(data) = embedded(key) else {
+            return missing();
+        };
+        let stream = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_static(data));
+        return Pixbuf::from_stream_at_scale(
+            &stream,
+            ICON_PX,
+            ICON_PX,
+            true,
+            gio::Cancellable::NONE,
+        )
+        .map(|p| from_pixbuf(&p))
+        .unwrap_or_else(|_| missing());
+    }
+
+    let path = if let Some(rest) = name.strip_prefix("~/") {
+        Some(glib::home_dir().join(rest))
+    } else if name.starts_with('/') {
+        Some(std::path::PathBuf::from(name))
+    } else {
+        None
+    };
+
+    match path {
+        Some(p) => Pixbuf::from_file_at_scale(&p, ICON_PX, ICON_PX, true)
+            .map(|p| from_pixbuf(&p))
+            .unwrap_or_else(|_| missing()),
+        None => Image::from_icon_name(name).upcast(),
+    }
+}

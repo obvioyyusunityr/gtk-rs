@@ -1,0 +1,44 @@
+== App not ready
+What isn’t
+
+Code that has never been fully verified. Many snippets I gave you were written from memory and compiled only as you pasted errors back. I haven’t run the whole app, and there are no real tests beyond a few small ones. Several likely bugs are still in it:
+
+The unwrap-heavy widget code (.unwrap() on downcasts in orders.rs) will panic if types ever differ.
+RefCell borrows can panic at runtime (“already borrowed”) if a handler triggers another handler that touches the same state. The close handler holds borrow_mut while saving, for example.
+Custom pages and > search don’t cover each other, and back/forward only hooks WebViews created at startup.
+A page that fails to load shows a raw WebKit error page, with no handling.
+
+The data layer is a placeholder. There is no real backend, no database, and the @ search and /api/orders endpoints don’t exist yet. Accounts are just names in a JSON file, with no authentication, so anyone could add any “account”. Tokens must never go in state.json.
+
+Operational gaps:
+
+State is only saved on a clean close, so a crash loses changes.
+state.json is written without an atomic rename, so a crash mid-write can corrupt it. Corrupt files silently fall back to defaults.
+Failed network calls print to the terminal and nothing reaches the user.
+No logging, crash reporting or error surface.
+No packaging (Flatpak or .desktop), no update path, and it depends on the system WebKitGTK version.
+
+Performance and resources:
+
+13 WebViews are still created at startup, each with its own process, so memory use is high.
+Pages pointing at http://127.0.0.1/ need your server running, and port 80 needs root.
+
+Security, which matters for a finance app:
+
+Nothing is sandboxed. The WebViews load arbitrary URLs (users can add custom pages), so a hostile page could run in your app.
+Developer extras are on by default.
+Money is handled as integer cents in the new table, which is right, but nothing validates input yet.
+The HTTP calls are plain http://.
+
+Dependency risk: you pinned gtk4 0.11 and libadwaita 0.9 on my guess at the pairing, and webkit6 must match. Version bumps in the gtk-rs family can break builds.
+
+What I’d do before calling it production
+Compile cleanly and run through every feature by hand, with a checklist. Fix runtime panics first, starting with RefCell and the unwrap()s.
+Add tests for the state, PAGES, search parsing and the data layer, as discussed before, and run them in CI.
+Build the real backend with migrations, authentication and per-account data, and move secrets to the keyring.
+Make saving safe: write to a temp file then rename, and save on change.
+Handle failures visibly: error pages for WebViews, toasts for failed requests, logging with the tracing crate.
+Lazy WebViews and shared sessions to bring memory down.
+Restrict what WebViews can load (allowed hosts, disable developer extras in release builds).
+Package it as a Flatpak, which also gives you a sandbox and a predictable WebKit version.
+Dogfood it for a few weeks on your own data before anyone else relies on it.

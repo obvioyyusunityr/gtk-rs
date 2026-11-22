@@ -140,7 +140,7 @@ impl Results {
             row.set_margin_bottom(6);
             row.set_margin_start(6);
             if let Some(icon) = item.icon {
-                row.append(&Image::from_icon_name(icon));
+                row.append(&super::icons::icon(icon));
             }
             row.append(&text);
             self.list.append(&row);
