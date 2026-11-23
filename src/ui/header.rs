@@ -102,11 +102,6 @@ pub fn build(revealer: &Revealer, stack: &Stack, state: &Shared) -> Header {
 
     super::search::install(&search, stack, revealer);
 
-    search.connect_search_changed(|entry| {
-        let query = entry.text();
-        println!("searching for: {query}");
-    });
-
     let notifications = Notifications::new();
 
     let accounts = Accounts::new(state, {

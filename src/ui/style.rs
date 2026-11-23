@@ -30,12 +30,32 @@ const BASE_CSS: &str = r#"
 button.sidebar-toggle:checked { background: #3584e4; color: white; }
 button.sidebar-toggle:active  { background: #1c71d8; color: white; }
 
-.app-bg { background: @theme_bg_color; }
-headerbar.chrome {
-    background: @theme_bg_color;
+.sidebar-col scrolledwindow,
+.sidebar-col scrolledwindow undershoot.top,
+.sidebar-col scrolledwindow undershoot.bottom,
+.sidebar-col scrolledwindow overshoot.top,
+.sidebar-col scrolledwindow overshoot.bottom {
+    background: none;
     background-image: none;
-    box-shadow: none;
     border: none;
+    box-shadow: none;
+}
+.sidebar-col viewport { background: none; }
+
+.app-bg,
+header.chrome {
+background: @theme_bg_color;
+background-image: none;
+}
+
+headerbar.chrome,
+headerbar.chrome:backdrop,
+window headerbar.chrome {
+box-shadow: none;
+border: none;
+border-bottom: none;
+outline: none;
+background-image: none;
 }
 
 .app-title {
@@ -43,16 +63,14 @@ font-family: "Thedus", sans-serif;
 font-size: 30px;
 font-weight: normal;
 letter-spacing: 1px;
-color: #3584e4;
 }
-
+window.dark .app-title { color: #3584e4; }
 window.dark .file-icon { filter: invert(1); }
 
-/* Rounded page area, inset from the header/sidebar colour. */
 .content-card {
-    border-radius: 14px;
-    background: @theme_base_color;
-    color: @theme_fg_color;
+border-radius: 14px;
+background: @theme_base_color;
+color: @theme_fg_color;
 }
 
 .sidebar-col list { background: none; }
@@ -217,6 +235,16 @@ pub fn is_dark() -> bool {
             .gtk_theme_name()
             .is_some_and(|n| n.to_lowercase().contains("dark")),
     })
+}
+
+pub fn set_scheme(choice: Option<bool>) {
+    if let Some(s) = gtk::Settings::default() {
+        s.set_gtk_interface_color_scheme(match choice {
+            None => gtk::InterfaceColorScheme::Default,
+            Some(true) => gtk::InterfaceColorScheme::Dark,
+            Some(false) => gtk::InterfaceColorScheme::Light,
+        });
+    }
 }
 
 /// Force the dark or light variant of the GTK theme.

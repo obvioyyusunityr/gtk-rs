@@ -29,7 +29,6 @@ pub fn build(app: &Application) {
     let revealer = sidebar::build(&stack, &state);
     let header = header::build(&revealer, &stack, &state);
     header.notifications.push("Welcome to Duck Finance");
-    header.notifications.push("Welcome to Duck Finance");
     header.accounts.button.set_tooltip_text(Some("Accounts"));
 
     let (w, h, maximized, sidebar, page) = {
@@ -59,7 +58,6 @@ pub fn build(app: &Application) {
     content.append(&card);
 
     let header_visible = state.borrow().header_visible;
-    header.bar.set_visible(header_visible);
 
     let header_rev = Revealer::builder()
         .transition_type(RevealerTransitionType::SlideDown)
@@ -102,6 +100,7 @@ pub fn build(app: &Application) {
         stack.set_visible_child_name(&page);
     }
 
+    // true = header hides itself and appears on hover at the top edge
     let auto = Rc::new(Cell::new(!header_visible));
 
     window.connect_close_request({
@@ -128,9 +127,6 @@ pub fn build(app: &Application) {
             glib::Propagation::Proceed
         }
     });
-
-    // true = header hides itself and appears on hover at the top edge
-    let auto = Rc::new(Cell::new(!header_visible));
 
     // Reveal when the pointer touches the top edge. Capture phase so the
     // WebView can't swallow the event.
@@ -188,20 +184,27 @@ pub fn build(app: &Application) {
     header_rev.add_controller(leave);
     //close_request
     sync_dark_class(&window);
-    println!(
-        "dark={} classes={:?}",
-        style::is_dark(),
-        window.css_classes()
-    );
+
     if let Some(settings) = gtk::Settings::default() {
+        let refresh = Rc::new({
+            let (window, stack) = (window.clone(), stack.clone());
+            move || {
+                sync_dark_class(&window);
+                for page in pages::PAGES {
+                    if let Some(wv) = stack
+                        .child_by_name(page.id)
+                        .and_then(|w| w.downcast::<webkit6::WebView>().ok())
+                    {
+                        super::webview::set_dark(&wv, style::is_dark())
+                    }
+                }
+            }
+        });
         settings.connect_gtk_interface_color_scheme_notify({
-            let window = window.clone();
-            move |_| sync_dark_class(&window)
+            let r = refresh.clone();
+            move |_| r()
         });
-        settings.connect_gtk_theme_name_notify({
-            let window = window.clone();
-            move |_| sync_dark_class(&window)
-        });
+        settings.connect_gtk_theme_name_notify(move |_| refresh());
     }
 
     menu::install_actions(app, &window, &stack);

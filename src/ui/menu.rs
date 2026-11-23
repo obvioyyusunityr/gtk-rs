@@ -25,7 +25,7 @@ pub fn build() -> MenuButton {
 
 /// Register the actions the menu items point at, plus keyboard shortcuts.
 pub fn install_actions(app: &Application, window: &ApplicationWindow, stack: &Stack) {
-    app.set_accels_for_action("app.toggle-header", &["<Ctrl><Shift>h", "F10"]);
+    //app.set_accels_for_action("app.toggle-header", &["<Ctrl><Shift>h", "F10"]);
 
     // Reload whichever page is currently visible.
     let reload = gio::ActionEntry::builder("reload")
@@ -51,7 +51,7 @@ pub fn install_actions(app: &Application, window: &ApplicationWindow, stack: &St
             let window = window.clone();
             move |_app: &Application, _, _| {
                 let dialog = gtk::AboutDialog::builder()
-                    .program_name("GTK Sidebar")
+                    .program_name("Duck Finance Management")
                     .version("0.1.0")
                     .modal(true)
                     .build();

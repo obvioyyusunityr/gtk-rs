@@ -2,8 +2,8 @@
 use super::state::Shared;
 use gtk::prelude::*;
 use gtk::{
-    gdk, Align, Box as GtkBox, Button, ColorDialog, ColorDialogButton, Label, Orientation,
-    ScrolledWindow, Separator, SpinButton, Stack, Switch, Widget,
+    gdk, Align, Box as GtkBox, Button, ColorDialog, ColorDialogButton, DropDown, Label,
+    Orientation, ScrolledWindow, Separator, SpinButton, Stack, Switch, Widget,
 };
 use webkit6::prelude::*;
 use webkit6::WebView;
@@ -99,31 +99,39 @@ fn row(title: &str, subtitle: &str, control: &impl IsA<Widget>) -> GtkBox {
 }
 
 pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
-    // --- Dark theme ---
-    let apply_dark = {
+    // --- Appearance: System / Light / Dark ---
+
+    let apply_scheme = {
         let stack = stack.clone();
-        move |on: bool| {
-            super::style::set_dark(on);
+        move |choice: Option<bool>| {
+            style::set_scheme(choice);
             for wv in webviews(&stack) {
-                super::webview::set_dark(&wv, on);
+                super::webview::set_dark(&wv, style::is_dark());
             }
         }
     };
 
-    let dark = Switch::new();
-    dark.set_active(super::style::is_dark());
-    dark.connect_active_notify({
-        let (state, apply) = (state.clone(), apply_dark.clone());
-        move |sw| {
-            state.borrow_mut().dark = Some(sw.is_active());
-            apply(sw.is_active());
+    let scheme = DropDown::from_strings(&["System", "Light", "Dark"]);
+    let saved = state.borrow().dark; // Option<bool>, None = System
+    scheme.set_selected(match saved {
+        None => 0,
+        Some(false) => 1,
+        Some(true) => 2,
+    });
+    apply_scheme(saved);
+
+    scheme.connect_selected_notify({
+        let (state, apply) = (state.clone(), apply_scheme.clone());
+        move |dd| {
+            let choice = match dd.selected() {
+                1 => Some(false),
+                2 => Some(true),
+                _ => None,
+            };
+            state.borrow_mut().dark = choice;
+            apply(choice);
         }
     });
-    let saved_dark = state.borrow().dark;
-    if let Some(on) = saved_dark {
-        dark.set_active(on);
-        apply_dark(on); // also covers the case where the switch value didn't change
-    }
     // --- Developer tools ---
     let devtools = Switch::builder().active(true).build();
     devtools.connect_active_notify({
@@ -154,42 +162,6 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
     });
     let saved = state.borrow().zoom;
     zoom.set_value(saved);
-
-    dark.connect_active_notify({
-        let stack = stack.clone();
-        move |sw| {
-            super::style::set_dark(sw.is_active());
-            for wv in webviews(&stack) {
-                super::webview::set_dark(&wv, sw.is_active());
-            }
-        }
-    });
-
-    // --- Developer tools (right-click > Inspect Element) ---
-    let devtools = Switch::builder().active(true).build();
-    devtools.connect_active_notify({
-        let stack = stack.clone();
-        move |sw| {
-            for wv in webviews(&stack) {
-                if let Some(settings) = WebViewExt::settings(&wv) {
-                    settings.set_enable_developer_extras(sw.is_active());
-                }
-            }
-        }
-    });
-
-    // --- Zoom ---
-    let zoom = SpinButton::with_range(0.5, 3.0, 0.1);
-    zoom.set_digits(1);
-    zoom.set_value(1.0);
-    zoom.connect_value_changed({
-        let stack = stack.clone();
-        move |sb| {
-            for wv in webviews(&stack) {
-                wv.set_zoom_level(sb.value());
-            }
-        }
-    });
 
     // --- Colours ---
     let (chrome, accent) = {
@@ -226,7 +198,11 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
     page.set_margin_top(24);
     page.set_margin_bottom(24);
     page.append(&heading);
-    page.append(&row("Dark theme", "Use the dark GTK theme", &dark));
+    page.append(&row(
+        "Theme",
+        "Follow the system, or force light or dark",
+        &scheme,
+    ));
     page.append(&Separator::new(Orientation::Horizontal));
     page.append(&row(
         "Developer tools",
