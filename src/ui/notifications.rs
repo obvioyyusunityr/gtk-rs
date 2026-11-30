@@ -71,6 +71,7 @@ impl Notifications {
         content.append(&scroller);
 
         let popover = Popover::new();
+        popover.set_has_arrow(false);
         popover.set_child(Some(&content));
 
         let button = MenuButton::builder()

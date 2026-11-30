@@ -25,7 +25,6 @@ const HEADER_BUTTONS: &[&str] = &[
 // ---------------------------------------------------------------------------
 // Static CSS (defaults that follow the GTK theme)
 // ---------------------------------------------------------------------------
-
 const BASE_CSS: &str = r#"
 button.sidebar-toggle:checked { background: #3584e4; color: white; }
 button.sidebar-toggle:active  { background: #1c71d8; color: white; }
@@ -60,15 +59,16 @@ background-image: none;
 
 .app-title {
 font-family: "Thedus", sans-serif;
+/*font-family: "Cropar", sans-serif;*/
 font-size: 30px;
 font-weight: normal;
 letter-spacing: 1px;
 }
-window.dark .app-title { color: #3584e4; }
+/*window.dark .app-title { color: #3584e4; }*/
 window.dark .file-icon { filter: invert(1); }
 
 .content-card {
-border-radius: 14px;
+border-radius: 8px;
 background: @theme_base_color;
 color: @theme_fg_color;
 }
@@ -124,7 +124,10 @@ headerbar.chrome { color: %FG%; }
 .sidebar-col separator { background: alpha(%FG%, 0.18); }
 
 /* Popovers keep the normal theme colours. */
-headerbar.chrome popover, headerbar.chrome popover > contents { color: @theme_fg_color; }
+headerbar.chrome popover,
+headerbar.chrome popover > contents { border-radius: 12px; 
+color: @theme_fg_color;
+}
 
 /* Header controls: transparent, drawn straight on the chrome colour. */
 %BTN%, %ICON%, %TEXT% { color: %FG%; }
@@ -243,17 +246,6 @@ pub fn set_scheme(choice: Option<bool>) {
             None => gtk::InterfaceColorScheme::Default,
             Some(true) => gtk::InterfaceColorScheme::Dark,
             Some(false) => gtk::InterfaceColorScheme::Light,
-        });
-    }
-}
-
-/// Force the dark or light variant of the GTK theme.
-pub fn set_dark(on: bool) {
-    if let Some(s) = gtk::Settings::default() {
-        s.set_gtk_interface_color_scheme(if on {
-            gtk::InterfaceColorScheme::Dark
-        } else {
-            gtk::InterfaceColorScheme::Light
         });
     }
 }

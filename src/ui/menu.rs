@@ -1,5 +1,5 @@
 use gtk::prelude::*;
-use gtk::{gio, Application, ApplicationWindow, MenuButton, Stack};
+use gtk::{gio, Application, ApplicationWindow, MenuButton, PopoverMenu, Stack};
 use webkit6::prelude::*;
 
 use super::webview;
@@ -17,9 +17,12 @@ pub fn build() -> MenuButton {
     section.append(Some("Quit"), Some("app.quit"));
     menu.append_section(None, &section);
 
+    let popover = PopoverMenu::from_model(Some(&menu));
+    popover.set_has_arrow(false);
+
     MenuButton::builder()
         .icon_name("open-menu-symbolic")
-        .menu_model(&menu)
+        .popover(&popover)
         .build()
 }
 

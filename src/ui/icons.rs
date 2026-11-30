@@ -14,7 +14,19 @@ fn embedded(name: &str) -> Option<&'static [u8]> {
 }
 
 fn from_pixbuf(pixbuf: &Pixbuf) -> Widget {
-    let texture = gdk::Texture::for_pixbuf(pixbuf);
+    let format = if pixbuf.has_alpha() {
+        gdk::MemoryFormat::R8g8b8a8 // pixbufs use straight (non-premultiplied) alpha
+    } else {
+        gdk::MemoryFormat::R8g8b8
+    };
+    let texture = gdk::MemoryTexture::new(
+        pixbuf.width(),
+        pixbuf.height(),
+        format,
+        &pixbuf.read_pixel_bytes(),
+        pixbuf.rowstride() as usize,
+    );
+
     let pic = Picture::for_paintable(&texture);
     pic.set_can_shrink(false); // natural size = the already-scaled pixbuf
     pic.set_halign(Align::Center);

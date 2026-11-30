@@ -8,7 +8,6 @@ use super::state::Shared;
 use gtk::prelude::*;
 use gtk::{Stack, StackTransitionType};
 
-use webkit6::prelude::*;
 use webkit6::WebView;
 
 use super::webview;
@@ -207,30 +206,3 @@ pub fn build(state: &Shared) -> Stack {
 
     stack
 }
-
-fn load_visible_page(stack: &Stack) {
-    let (Some(name), Some(child)) = (stack.visible_child_name(), stack.visible_child()) else {
-        return;
-    };
-    let Ok(webview) = child.downcast::<WebView>() else {
-        return;
-    };
-    if webview.uri().is_some() {
-        return; // already loaded
-    }
-    if let Some(page) = PAGES.iter().find(|p| p.id == name.as_str()) {
-        webview.load_uri(page.url);
-    }
-}
-
-//fn sample_orders() -> Vec<orders::Order> {
-//    let status = ["Paid", "Pending", "Shipped", "Refunded"];
-//    (1..=50)
-//        .map(|i| orders::Order {
-//            id: 1000 + i,
-//            customer: format!("Customer {}", (i * 7) % 13),
-//            status: status[(i % 4) as usize].to_string(),
-//            total_cents: 1999 + (i as i64) * 351,
-//        })
-//        .collect()
-//}

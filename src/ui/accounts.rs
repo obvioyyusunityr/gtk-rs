@@ -98,6 +98,7 @@ impl Accounts {
         content.append(&sign_out);
 
         let popover = Popover::new();
+        popover.set_has_arrow(false);
         popover.set_child(Some(&content));
         let button = MenuButton::builder()
             .child(&small_avatar)
