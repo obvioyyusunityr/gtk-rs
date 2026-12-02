@@ -18,13 +18,18 @@ fn to_uri(s: &str) -> String {
     gio::File::for_path(path).uri().to_string()
 }
 
-/// Create a WebView that fills its parent, with the inspector enabled.
-pub fn build(url: &str) -> WebView {
+// A webview that fills its parents and loads nothing by itself
+pub fn bare() -> WebView {
     let webview = WebView::new();
     enable_inspector(&webview);
     webview.set_hexpand(true);
     webview.set_vexpand(true);
+    webview
+}
 
+/// Create a WebView that fills its parent, with the inspector enabled.
+pub fn build(url: &str) -> WebView {
+    let webview = bare();
     let url = url.to_string();
     let loaded = Cell::new(false);
     webview.connect_map(move |webview| {

@@ -1,20 +1,13 @@
 // src/ui/pages.rs
-// single source truth: the sidebar rows and the stack pages are both
-// ge from this table in this order
-//use super::orders;
-use super::settings;
-use super::state::CustomPage;
-use super::state::Shared;
+// Single source of truth: the sidebar rows and the stack pages are both
+// generated from the PAGES table, in this order.
 use gtk::prelude::*;
-use gtk::{Stack, StackTransitionType};
+use gtk::{Stack, StackTransitionType, Widget};
 
-use webkit6::WebView;
-
+use super::chat;
+use super::settings;
+use super::state::{CustomPage, Shared};
 use super::webview;
-
-pub fn add_custom_view(stack: &Stack, cp: &CustomPage) {
-    stack.add_titled(&webview::build(&cp.url), Some(&cp.id), &cp.title);
-}
 
 #[derive(PartialEq, Clone, Copy)]
 pub enum Group {
@@ -27,14 +20,15 @@ pub enum Group {
 pub struct Page {
     pub id: &'static str,
     pub title: &'static str,
+    /// Theme icon name, "embedded:<name>", or a file path (see icons.rs).
     pub icon: &'static str,
+    /// Loaded into a WebView. Ignored by pages that are built natively.
     pub url: &'static str,
     pub group: Group,
+    /// Id of the page this one is nested under (same group, one level only).
     pub parent: Option<&'static str>,
 }
 
-/// Single source of truth: the sidebar rows and the stack pages are both
-/// generated from this table, in this order.
 pub const PAGES: &[Page] = &[
     Page {
         id: "home",
@@ -72,8 +66,7 @@ pub const PAGES: &[Page] = &[
         id: "inbox",
         title: "Inbox",
         icon: "mail-unread-symbolic",
-        //icon: "mail-message-new-symbolic",
-        url: "http://127.0.0.1/",
+        url: "", // native: the chat app (see chat.rs)
         group: Group::Overview,
         parent: None,
     },
@@ -94,8 +87,16 @@ pub const PAGES: &[Page] = &[
         parent: None,
     },
     Page {
+        id: "riders",
+        title: "Riders",
+        icon: "embedded:rider",
+        url: "https://hypr.land/news/26_lua/",
+        group: Group::Work,
+        parent: Some("business"),
+    },
+    Page {
         id: "assets",
-        title: "Assets ",
+        title: "Assets",
         icon: "package-x-generic-symbolic",
         url: "http://127.0.0.1/",
         group: Group::Work,
@@ -104,10 +105,7 @@ pub const PAGES: &[Page] = &[
     Page {
         id: "invoice",
         title: "Invoice",
-        icon: "x-office-document-symbolic", // a document page, closest to an invoice
-        // alternatives:
-        //icon: "text-x-generic-symbolic", // plain text page
-        //icon: "emblem-documents-symbolic", // documents emblem
+        icon: "x-office-document-symbolic",
         url: "http://127.0.0.1/",
         group: Group::Work,
         parent: None,
@@ -137,28 +135,32 @@ pub const PAGES: &[Page] = &[
         parent: None,
     },
     Page {
-        id: "riders",
-        title: "Riders",
-        //icon: "send-to-symbolic",
-        //icon: "mark-location-symbolic",
-        //icon: "emoji-travel-symbolic",
-        icon: "embedded:rider",
-        url: "https://hypr.land/news/26_lua/",
-        group: Group::Work,
-        parent: Some("business"),
-    },
-    Page {
         id: "settings",
         title: "Settings",
         icon: "applications-system-symbolic",
-        url: "https://hypr.land/news/26_lua/",
+        url: "", // native: the settings page (see settings.rs)
         group: Group::Footer,
         parent: None,
     },
 ];
 
-/// Build the stack with one WebView per page. A page's URL is loaded
-/// the first time it becomes visible.
+/// A page the user created (stored in state.json), shown as a WebView.
+pub fn add_custom_view(stack: &Stack, cp: &CustomPage) {
+    stack.add_titled(&webview::build(&cp.url), Some(&cp.id), &cp.title);
+}
+
+/// The widget that shows `page`. Pages that are not plain web pages are
+/// listed here, and everything else becomes a WebView.
+fn view_for(page: &Page, stack: &Stack, state: &Shared) -> Widget {
+    match page.id {
+        "inbox" => chat::build().upcast(),
+        "settings" => settings::build(stack, state).upcast(),
+        _ => webview::build(page.url).upcast(),
+    }
+}
+
+/// Build the stack: one child per page, then the user's own pages.
+/// WebViews load their URL the first time they are shown.
 pub fn build(state: &Shared) -> Stack {
     let stack = Stack::builder()
         .transition_type(StackTransitionType::Crossfade)
@@ -166,39 +168,17 @@ pub fn build(state: &Shared) -> Stack {
         .vexpand(true)
         .build();
 
-    //stack.connect_visible_child_name_notify(load_visible_page);
-
     for page in PAGES {
+        // Settings needs the finished stack to reach the WebViews, so it is
+        // built after the others.
         if page.id == "settings" {
             continue;
         }
-        stack.add_titled(&webview::build(page.url), Some(page.id), page.title);
+        stack.add_titled(&view_for(page, &stack, state), Some(page.id), page.title);
     }
-    stack.add_titled(
-        &settings::build(&stack, state),
-        Some("settings"),
-        "Settings",
-    );
-
-    //    // Native Orders table
-    //    let (orders_page, orders_store) = orders::build();
-    //    orders::set_rows(&orders_store, sample_orders()); // replace with API data later
-    //    stack.add_titled(&orders_page, Some("orders"), "Orders");
-
-    stack.connect_visible_child_notify(|stack| {
-        let Some(name) = stack.visible_child_name() else {
-            return;
-        };
-        let Some(page) = PAGES.iter().find(|p| p.id == name.as_str()) else {
-            return;
-        };
-        let Some(child) = stack.child_by_name(page.id) else {
-            return;
-        };
-        if child.is::<WebView>() || page.id == "settings" {
-            return;
-        }
-    });
+    if let Some(page) = PAGES.iter().find(|p| p.id == "settings") {
+        stack.add_titled(&view_for(page, &stack, state), Some(page.id), page.title);
+    }
 
     for cp in state.borrow().custom_pages.iter() {
         add_custom_view(&stack, cp);
