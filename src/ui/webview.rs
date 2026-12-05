@@ -3,10 +3,39 @@ use gtk::prelude::*;
 use gtk::Stack;
 use gtk::{gio, glib};
 use std::cell::Cell;
+use std::cell::RefCell;
+use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicBool, Ordering};
 use webkit6::prelude::*;
 use webkit6::WebView;
 
+// Zoom for every page in every window (the bits of an f64, starting at 1.0).
+static ZOOM_BITS: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000);
+
+pub fn zoom() -> f64 {
+    f64::from_bits(ZOOM_BITS.load(Ordering::Relaxed))
+}
+
+thread_local! {
+    static VIEWS: RefCell<Vec<glib::WeakRef<WebView>>> = RefCell::new(Vec::new());
+}
+
+/// Every live WebView in the app, across all windows.
+pub fn all() -> Vec<WebView> {
+    VIEWS.with(|v| {
+        let mut v = v.borrow_mut();
+        v.retain(|w| w.upgrade().is_some());
+        v.iter().filter_map(|w| w.upgrade()).collect()
+    })
+}
+
+/// Change the zoom of every page in every window.
+pub fn set_zoom(z: f64) {
+    ZOOM_BITS.store(z.to_bits(), Ordering::Relaxed);
+    for wv in all() {
+        wv.set_zoom_level(z);
+    }
+}
 fn to_uri(s: &str) -> String {
     if s.contains("://") {
         return s.to_string();
@@ -24,6 +53,21 @@ pub fn bare() -> WebView {
     enable_inspector(&webview);
     webview.set_hexpand(true);
     webview.set_vexpand(true);
+    VIEWS.with(|v| v.borrow_mut().push(webview.downgrade()));
+    webview.set_zoom_level(zoom());
+    webview.connect_load_changed(|wv, event| {
+        if event == webkit6::LoadEvent::Finished {
+            eprintln!(
+                "Load finished: zoom={} scale_factor={} size={}x{}",
+                wv.zoom_level(),
+                wv.scale_factor(),
+                wv.width(),
+                wv.height()
+            );
+            wv.set_zoom_level(zoom());
+            apply_dark(wv);
+        }
+    });
     webview
 }
 

@@ -87,6 +87,14 @@ pub const PAGES: &[Page] = &[
         parent: None,
     },
     Page {
+        id: "expenses",
+        title: "Expenses",
+        icon: "accessories-calculator-symbolic", // or "wallet-symbolic"
+        url: "https://hypr.land/news/26_lua/",
+        group: Group::Work,
+        parent: Some("business"),
+    },
+    Page {
         id: "riders",
         title: "Riders",
         icon: "embedded:rider",

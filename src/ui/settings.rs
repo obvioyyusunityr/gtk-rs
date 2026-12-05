@@ -152,12 +152,15 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
     let zoom = SpinButton::with_range(0.5, 3.0, 0.1);
     zoom.set_digits(1);
     zoom.connect_value_changed({
-        let (stack, state) = (stack.clone(), state.clone());
+        //let (stack, state) = (stack.clone(), state.clone());
+        let state = state.clone();
         move |sb| {
             state.borrow_mut().zoom = sb.value();
-            for wv in webviews(&stack) {
-                wv.set_zoom_level(sb.value());
-            }
+            super::state::save(&state.borrow());
+            // for wv in webviews(&stack) {
+            //    wv.set_zoom_level(sb.value());
+            //}
+            super::webview::set_zoom(sb.value()); //every page and window
         }
     });
     let saved = state.borrow().zoom;
