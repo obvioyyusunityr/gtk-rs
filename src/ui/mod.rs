@@ -1,5 +1,6 @@
 //src/ui/mod.rs
 pub mod accounts;
+mod badges;
 mod chat;
 mod header;
 pub mod icons;

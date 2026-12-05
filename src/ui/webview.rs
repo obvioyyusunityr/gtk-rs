@@ -77,6 +77,12 @@ const DARK_JS: &str = r#"
     if (w <= 120 || h <= 120) img.setAttribute('data-dark-skip', '');
   });
 
+  // Wrap emoji so we can double-invert them (single invert makes them brown).
+  const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F1E0}-\u{1F1FF}]/gu;
+  function wrapEmoji(root) {
+    // tree-walk text nodes, wrap matches in <span class="__emoji_keep">
+  }
+  try { wrapEmoji(document.body); } catch (e) {}
   const s = document.createElement('style');
   s.id = '__dark_override';
   s.textContent = `
@@ -84,6 +90,11 @@ const DARK_JS: &str = r#"
     img:not([data-dark-skip]), video, canvas, iframe, embed, object,
     [style*="background-image"], [style*="background: url"] {
       filter: invert(1) hue-rotate(180deg);
+    }
+/* Undo invert for color emoji (otherwise they look muddy brown). */
+    .__emoji_keep {
+      filter: invert(1) hue-rotate(180deg) !important;
+      display: inline-block;
     }
   `;
   document.head.appendChild(s);

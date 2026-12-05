@@ -23,6 +23,7 @@ fn fill_custom(list: &ListBox, stack: &Stack, state: &Shared) {
         content.set_margin_top(4);
         content.set_margin_bottom(4);
         content.set_margin_start(8);
+        content.set_margin_end(8);
         content.append(&Image::from_icon_name("web-browser-symbolic"));
         content.append(
             &Label::builder()
@@ -155,8 +156,34 @@ fn make_row(page: &Page) -> ListBoxRow {
     content.set_margin_start(8);
     //content.append(&Image::from_icon_name(page.icon));
     content.append(&super::icons::icon(page.icon));
-    content.append(&Label::new(Some(page.title.trim())));
+    //content.append(&Label::new(Some(page.title.trim())));
+    content.append(
+        &Label::builder()
+            .label(page.title.trim())
+            .xalign(0.0)
+            .hexpand(true)
+            .build(),
+    );
 
+    // Count badge, hidden at 0 and driven by badges.rs
+    let badge = Label::builder()
+        .css_classes(["count-badge"])
+        .valign(Align::Center)
+        .visible(false)
+        .build();
+    let weak = badge.downgrade();
+    super::badges::watch(page.id, move |n| {
+        if let Some(b) = weak.upgrade() {
+            b.set_visible(n > 0);
+            b.set_label(&if n > 99 {
+                "99+".to_string()
+            } else {
+                n.to_string()
+            });
+        }
+    });
+
+    content.append(&badge);
     let row = ListBoxRow::new();
     row.set_child(Some(&content));
     row.set_widget_name(page.id); // used to find the page, no index needed
@@ -188,9 +215,9 @@ fn make_list(group: Group) -> ListBox {
         if has_children {
             if let Some(content) = row.child().and_then(|c| c.downcast::<GtkBox>().ok()) {
                 let chevron = Image::from_icon_name("pan-end-symbolic");
-                chevron.set_hexpand(true);
-                chevron.set_halign(Align::End);
-                chevron.set_margin_end(8);
+                // chevron.set_hexpand(true);
+                // chevron.set_halign(Align::End);
+                //chevron.set_margin_end(8);
                 content.append(&chevron);
             }
         }

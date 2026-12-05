@@ -4,6 +4,7 @@
 //! WebKit script-message handler, and incoming messages go back by evaluating JS.
 //!
 //! Wire format is the same as the Tauri app: 10 digits of payload length, then JSON.
+//Event
 
 use async_channel::Sender;
 use gtk::prelude::*;
@@ -27,6 +28,8 @@ use webkit6::WebView;
 use super::webview;
 
 const HTML: &str = include_str!("../../assets/chat.html");
+// The sidebar page id for chat. used by pages.rs and the unread badge.
+pub const PAGE_ID: &str = "chat";
 
 /// Largest frame we accept (images are scaled in the page, so this is generous).
 const MAX_FRAME: usize = 8 * 1024 * 1024;
@@ -111,6 +114,18 @@ struct Session {
 
 pub fn build() -> WebView {
     let webview = webview::bare();
+
+    // Right-click keeps Copy, Paste and the rest, but without "Insert Emoji".
+    // Emojis come from the bar in the chat page.
+    webview.connect_context_menu(|_, menu, _| {
+        for item in menu.items() {
+            if item.stock_action() == webkit6::ContextMenuAction::InsertEmoji {
+                menu.remove(&item);
+            }
+        }
+        false // false = still show the menu
+    });
+
     let (tx, rx) = async_channel::unbounded::<Event>();
     let current = Arc::new(AtomicU64::new(0));
     let session = Rc::new(RefCell::new(Session::default()));
@@ -130,6 +145,7 @@ pub fn build() -> WebView {
     }
 
     // Rust -> JS (runs on the GTK main thread)
+    // Rust -> JS (runs on the GTK main thread)
     glib::spawn_future_local({
         let weak = webview.downgrade();
         let (current, session) = (current.clone(), session.clone());
@@ -144,7 +160,22 @@ pub fn build() -> WebView {
                     Event::Connected(g, stream) if g == now => {
                         session.borrow_mut().stream = Some(stream);
                     }
-                    Event::Incoming(g, json) if g == now => emit(&wv, "message", &json),
+                    Event::Incoming(g, json) if g == now => {
+                        // Unread when the page is hidden, or this window isn't in front.
+                        let in_front = wv.is_mapped()
+                            && wv
+                                .root()
+                                .and_then(|r| r.downcast::<gtk::Window>().ok())
+                                .map_or(true, |w| w.is_active());
+                        if !in_front {
+                            if let Ok(m) = serde_json::from_str::<Message>(&json) {
+                                if !m.first_connect {
+                                    super::badges::add(PAGE_ID, 1);
+                                }
+                            }
+                        }
+                        emit(&wv, "message", &json);
+                    }
                     Event::Closed(g) if g == now => {
                         session.borrow_mut().stream = None;
                         emit(&wv, "message", &notice("Connection closed"));
@@ -158,6 +189,7 @@ pub fn build() -> WebView {
     // Load the page the first time it is shown, like the other pages do.
     let loaded = Cell::new(false);
     webview.connect_map(move |wv| {
+        super::badges::set(PAGE_ID, 0); // opening the page clears the count
         if !loaded.replace(true) {
             let html = HTML.replacen("<head>", &format!("<head><script>{SHIM}</script>"), 1);
             wv.load_html(&html, None);
@@ -166,7 +198,6 @@ pub fn build() -> WebView {
 
     webview
 }
-
 fn handle(
     call: Call,
     tx: &Sender<Event>,
@@ -200,6 +231,7 @@ fn handle(
         "send" => {
             let s = session.borrow();
             let Some(stream) = s.stream.as_ref() else {
+                let _ = tx.try_send(Event::Status("Not connected yet, nothing was sent.".into()));
                 return;
             };
             let msg = Message {

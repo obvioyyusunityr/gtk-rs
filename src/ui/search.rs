@@ -1,7 +1,7 @@
 use gtk::prelude::*;
 use gtk::{
-    gio, glib, Align, Box as GtkBox, EventControllerKey, Image, Label, ListBox, Orientation,
-    Popover, PositionType, Revealer, ScrolledWindow, SearchEntry, SelectionMode, Stack,
+    gio, glib, Align, Box as GtkBox, EventControllerKey, Label, ListBox, Orientation, Popover,
+    PositionType, Revealer, ScrolledWindow, SearchEntry, SelectionMode, Stack,
 };
 use serde::Deserialize;
 use std::{

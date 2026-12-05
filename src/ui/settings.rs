@@ -163,6 +163,24 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
     let saved = state.borrow().zoom;
     zoom.set_value(saved);
 
+    // --- Frosted sidebar ---
+    let frosted = Switch::new();
+    frosted.set_active(state.borrow().frosted); // before connecting, so it doesn't fire yet
+    frosted.connect_active_notify({
+        let state = state.clone();
+        move |sw| {
+            state.borrow_mut().frosted = sw.is_active();
+            // The window class is what turns the translucent CSS on.
+            if let Some(win) = sw.root().and_then(|r| r.downcast::<gtk::Window>().ok()) {
+                if sw.is_active() {
+                    win.add_css_class("frosted");
+                } else {
+                    win.remove_css_class("frosted");
+                }
+            }
+        }
+    });
+
     // --- Colours ---
     let (chrome, accent) = {
         let s = state.borrow();
@@ -222,6 +240,13 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
         "Accent color",
         "Sidebar toggle, selection and switches",
         &accent_picker,
+    ));
+
+    page.append(&Separator::new(Orientation::Horizontal));
+    page.append(&row(
+        "Frosted sidebar",
+        "Translucent header and sidebar. Needs compositor blur (Hyprland)",
+        &frosted,
     ));
 
     ScrolledWindow::builder()

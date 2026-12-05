@@ -90,6 +90,10 @@ pub fn build(app: &Application) {
         //.child(&content)
         .child(&root)
         .build();
+    if state.borrow().frosted {
+        window.add_css_class("frosted");
+    }
+
     if maximized {
         window.maximize();
     }

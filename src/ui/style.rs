@@ -42,10 +42,15 @@ button.sidebar-toggle:active  { background: #1c71d8; color: white; }
 .sidebar-col viewport { background: none; }
 
 .app-bg,
-header.chrome {
+headerbar.chrome {
 background: @theme_bg_color;
 background-image: none;
 }
+
+/* Frosted chrome: translucent, so the compositor's blur shows through. */
+window.frosted.background { background: transparent; }
+window.frosted .app-bg,
+window.frosted headerbar.chrome { background: alpha(@theme_bg_color, 0.65); }
 
 headerbar.chrome,
 headerbar.chrome:backdrop,
@@ -67,6 +72,18 @@ letter-spacing: 1px;
 /*window.dark .app-title { color: #3584e4; }*/
 window.dark .file-icon { filter: invert(1); }
 
+/* Color emoji must NOT be inverted in dark mode (looks brown otherwise). */
+.emoji-bar, .emoji-btn, .emoji-btn label,
+.messages-list, .messages-list label,
+.outgoing-bubble, .incoming-bubble {
+    filter: none;
+}
+.emoji-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 2px;
+    font-size: 18px;
+}
 .content-card {
 border-radius: 8px;
 background: @theme_base_color;
@@ -74,6 +91,33 @@ color: @theme_fg_color;
 }
 
 .sidebar-col list { background: none; }
+
+/* Rows: rounded, with room around them */
+.sidebar-col .navigation-sidebar row {
+    border-radius: 12px;
+    margin: 2px 6px;
+    border: 1px solid transparent;
+}
+/* Selected page: soft gradient, thin border, bright bar on the right edge */
+.sidebar-col .navigation-sidebar row:selected {
+    background-color: transparent;
+    background-image: linear-gradient(90deg,
+        alpha(@theme_selected_bg_color, 0.06),
+        alpha(@theme_selected_bg_color, 0.30));
+    border-color: alpha(@theme_selected_bg_color, 0.35);
+    box-shadow: inset -3px 0 0 @theme_selected_bg_color;
+}
+
+/* Count badge (the grey pill next to Chat) */
+.count-badge {
+    background: alpha(@theme_fg_color, 0.16);
+    border-radius: 8px;
+    min-width: 18px;
+    min-height: 18px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+}
 .sidebar-col separator {
     background: #333333;
     min-height: 1px;
@@ -119,9 +163,11 @@ button.swatch {
 /// colour; %BTN% etc. are selector lists built from HEADER_BUTTONS.
 const CHROME_CSS: &str = r#"
 .app-bg, headerbar.chrome { background: %BG%; background-image: none; }
+window.frosted .app-bg, window.frosted headerbar.chrome { background: alpha(%BG%, 0.65); }
 headerbar.chrome { color: %FG%; }
 .sidebar-col { color: %FG%; }
 .sidebar-col separator { background: alpha(%FG%, 0.18); }
+.count-badge { background: alpha(%FG%, 0.18); }
 
 /* Popovers keep the normal theme colours. */
 headerbar.chrome popover,
@@ -145,7 +191,12 @@ button.sidebar-toggle:checked,
 headerbar.chrome button.sidebar-toggle:checked,
 button.suggested-action,
 switch:checked { background: %BG%; background-image: none; color: %FG%; }
-.navigation-sidebar row:selected { background: alpha(%BG%, 0.3); }
+.sidebar-col .navigation-sidebar row:selected {
+    background-color: transparent;
+    background-image: linear-gradient(90deg, alpha(%BG%, 0.06), alpha(%BG%, 0.30));
+    border-color: alpha(%BG%, 0.35);
+    box-shadow: inset -3px 0 0 %BG%;
+}
 "#;
 
 thread_local! {

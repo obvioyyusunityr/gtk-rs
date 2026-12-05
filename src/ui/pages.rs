@@ -63,8 +63,8 @@ pub const PAGES: &[Page] = &[
         parent: None,
     },
     Page {
-        id: "inbox",
-        title: "Inbox",
+        id: chat::PAGE_ID,
+        title: "Chats",
         icon: "mail-unread-symbolic",
         url: "", // native: the chat app (see chat.rs)
         group: Group::Overview,
@@ -153,7 +153,7 @@ pub fn add_custom_view(stack: &Stack, cp: &CustomPage) {
 /// listed here, and everything else becomes a WebView.
 fn view_for(page: &Page, stack: &Stack, state: &Shared) -> Widget {
     match page.id {
-        "inbox" => chat::build().upcast(),
+        chat::PAGE_ID => chat::build().upcast(),
         "settings" => settings::build(stack, state).upcast(),
         _ => webview::build(page.url).upcast(),
     }

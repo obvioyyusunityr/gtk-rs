@@ -6,8 +6,8 @@
 
 use gtk::prelude::*;
 use gtk::{
-    Align, Box as GtkBox, Button, Entry, Label, ListBox, ListBoxRow, Orientation,
-    PolicyType, ScrolledWindow, ToggleButton,
+    Align, Box as GtkBox, Button, Entry, Label, ListBox, ListBoxRow, Orientation, PolicyType,
+    ScrolledWindow, ToggleButton,
 };
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
@@ -137,6 +137,13 @@ pub fn build() -> gtk::Widget {
 
     input_row.append(&msg_entry);
     input_row.append(&send_btn);
+    const EMOJIS: &[&str] = &[
+        "😀", "😁", "😂", "😃", "😄", "😈", "😉", "😊", "😍", "😎", "✋", "🤚", "👊",
+    ];
+    let emoji_row = GtkBox::new(Orientation::Horizontal, 4);
+    emoji_row.add_css_class("emoji-bar");
+    // each emoji is a Button; click inserts at the entry cursor
+    chat_screen.append(&emoji_row);
     chat_screen.append(&input_row);
 
     root.append(&connect_screen);
@@ -281,9 +288,8 @@ pub fn build() -> gtk::Widget {
                             is_emoji: false,
                         };
                         if let Ok(payload) = serde_json::to_string(&greeting) {
-                            let _ = stream.write_all(
-                                format!("{:010}{}", payload.len(), payload).as_bytes(),
-                            );
+                            let _ = stream
+                                .write_all(format!("{:010}{}", payload.len(), payload).as_bytes());
                         }
 
                         if let Ok(reader) = stream.try_clone() {

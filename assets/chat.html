@@ -539,6 +539,7 @@
 		}
 
 		async function onPaste(e) {
+			console.log("paste types:", Array.from(e.clipboardData.types || []));
 			const items = (e.clipboardData && e.clipboardData.items) || [];
 			for (const item of items) {
 				if (item.kind === "file" && item.type.startsWith("image/")) {
@@ -556,6 +557,7 @@
 			const first = text.split(/\r?\n/).find(l => l && !l.startsWith("#")) || "";
 			if (/^(file:\/\/|\/)/.test(first) && /\.(png|jpe?g|gif|webp)$/i.test(first)) {
 				e.preventDefault();
+				console.log("reading image file:", first);
 				await invoke("read_image", {path: first});
 			}
 		}

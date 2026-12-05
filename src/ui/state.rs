@@ -17,6 +17,7 @@ pub struct State {
     pub dark: Option<bool>,           // None = follow the system
     pub chrome_color: Option<String>, // header + sidebar background (hex)
     pub accent_color: Option<String>, // toggle, selection, switches (hex)
+    pub frosted: bool,                // translucent header + sidebar (compositor blur)
     pub devtools: bool,
     pub zoom: f64,
     pub accounts: Vec<String>,
@@ -35,6 +36,7 @@ impl Default for State {
             dark: None,
             chrome_color: None,
             accent_color: None,
+            frosted: true,
             devtools: true,
             zoom: 1.0,
             accounts: Vec::new(),
