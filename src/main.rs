@@ -1,8 +1,12 @@
-//sidebar-gtkrs/src/main.rs
+mod app;
+mod net;
+mod state;
+mod theme;
+mod ui;
+mod web;
+
 use gtk::glib;
 use gtk::prelude::*;
-
-mod ui;
 
 const APP_ID: &str = "org.example.GtkSidebar";
 
@@ -15,7 +19,6 @@ fn main() -> glib::ExitCode {
         .application_id(APP_ID)
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
-    app.connect_activate(|app| ui::window::build(app));
+    app.connect_activate(|app| app::build(app));
     app.run()
-    // stack
 }

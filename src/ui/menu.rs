@@ -2,8 +2,9 @@ use gtk::prelude::*;
 use gtk::{gio, Application, ApplicationWindow, MenuButton, PopoverMenu, Stack};
 use webkit6::prelude::*;
 
-use super::webview;
-
+ // where needed
+use crate::web::webview;
+ // where needed
 /// Build the hamburger button and its popover menu.
 /// Each item triggers an action registered in `install_actions`.
 pub fn build() -> MenuButton {

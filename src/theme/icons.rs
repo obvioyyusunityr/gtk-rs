@@ -6,9 +6,16 @@ use gtk::{gdk, gio, glib, Align, Image, Picture, Widget};
 const ICON_PX: i32 = 20;
 
 /// Images compiled into the binary, referenced as "embedded:<name>".
-fn embedded(name: &str) -> Option<&'static [u8]> {
+fn embedded(name: &str) -> Option<Vec<u8>> {
     match name {
-        "rider" => Some(include_bytes!("../../assets/bike-rider-black-icon.png")),
+        "rider" => Some(include_bytes!("../../assets/bike-rider-black-icon.png").to_vec()),
+        // The SVG is light grey (#e3e3e3). Draw it black here, so the existing
+        // `window.dark .file-icon` rule turns it white in dark mode, like the rider.
+        "analytics" => Some(
+            include_str!("../../assets/analytics.svg")
+                .replace("#e3e3e3", "#000000")
+                .into_bytes(),
+        ),
         _ => None,
     }
 }
@@ -47,7 +54,7 @@ pub fn icon(name: &str) -> Widget {
         let Some(data) = embedded(key) else {
             return missing();
         };
-        let stream = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_static(data));
+        let stream = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(data));
         return Pixbuf::from_stream_at_scale(
             &stream,
             ICON_PX,

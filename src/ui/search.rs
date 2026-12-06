@@ -14,7 +14,7 @@ use webkit6::{FindOptions, WebView};
 
 use super::pages::PAGES;
 use super::sidebar;
-use super::webview::current_webview;
+use crate::web::webview::current_webview;
 
 /// Your backend. Expected reply: [{ "title": "...", "kind": "Invoice", "url": "http://..." }]
 const API: &str = "http://127.0.0.1/api/search";
@@ -140,7 +140,7 @@ impl Results {
             row.set_margin_bottom(6);
             row.set_margin_start(6);
             if let Some(icon) = item.icon {
-                row.append(&super::icons::icon(icon));
+                row.append(&crate::theme::icons::icon(icon));
             }
             row.append(&text);
             self.list.append(&row);

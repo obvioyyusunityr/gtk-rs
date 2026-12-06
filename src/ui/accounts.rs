@@ -5,7 +5,7 @@ use gtk::{
 };
 use std::rc::Rc;
 
-use super::state::Shared;
+use crate::state::Shared;
 
 /// Round avatar with the account's initial, a stand-in for `adw::Avatar`.
 fn avatar(size: i32, text: Option<&str>) -> Label {

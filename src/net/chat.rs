@@ -25,7 +25,7 @@ use std::{
 use webkit6::prelude::*;
 use webkit6::WebView;
 
-use super::webview;
+use crate::web::webview;
 
 const HTML: &str = include_str!("../../assets/chat.html");
 // The sidebar page id for chat. used by pages.rs and the unread badge.
@@ -170,7 +170,7 @@ pub fn build() -> WebView {
                         if !in_front {
                             if let Ok(m) = serde_json::from_str::<Message>(&json) {
                                 if !m.first_connect {
-                                    super::badges::add(PAGE_ID, 1);
+                                    crate::state::badges::add(PAGE_ID, 1);
                                 }
                             }
                         }
@@ -189,7 +189,7 @@ pub fn build() -> WebView {
     // Load the page the first time it is shown, like the other pages do.
     let loaded = Cell::new(false);
     webview.connect_map(move |wv| {
-        super::badges::set(PAGE_ID, 0); // opening the page clears the count
+        crate::state::badges::set(PAGE_ID, 0); // opening the page clears the count
         if !loaded.replace(true) {
             let html = HTML.replacen("<head>", &format!("<head><script>{SHIM}</script>"), 1);
             wv.load_html(&html, None);

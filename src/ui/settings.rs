@@ -1,5 +1,6 @@
 //src/ui/settings.rs
-use super::state::Shared;
+use crate::state::Shared;
+use crate::theme::style;
 use gtk::prelude::*;
 use gtk::{
     gdk, Align, Box as GtkBox, Button, ColorDialog, ColorDialogButton, DropDown, Label,
@@ -9,7 +10,6 @@ use webkit6::prelude::*;
 use webkit6::WebView;
 
 use super::pages::PAGES;
-use super::style;
 use std::rc::Rc;
 
 /// Reset button + preset swatches + a custom colour chooser.
@@ -106,7 +106,7 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
         move |choice: Option<bool>| {
             style::set_scheme(choice);
             for wv in webviews(&stack) {
-                super::webview::set_dark(&wv, style::is_dark());
+                crate::web::webview::set_dark(&wv, style::is_dark());
             }
         }
     };
@@ -156,11 +156,11 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
         let state = state.clone();
         move |sb| {
             state.borrow_mut().zoom = sb.value();
-            super::state::save(&state.borrow());
+            crate::state::save(&state.borrow());
             // for wv in webviews(&stack) {
             //    wv.set_zoom_level(sb.value());
             //}
-            super::webview::set_zoom(sb.value()); //every page and window
+            crate::web::webview::set_zoom(sb.value()); //every page and window
         }
     });
     let saved = state.borrow().zoom;

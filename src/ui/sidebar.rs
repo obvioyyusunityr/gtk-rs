@@ -1,6 +1,7 @@
 use super::pages;
 use super::pages::{Group, Page, PAGES};
-use super::state::{CustomPage, Shared};
+//use crate::state::{CustomPage, Shared};
+use crate::state::{CustomPage, Shared};
 use gtk::prelude::*;
 use gtk::{
     glib, Align, Box as GtkBox, Button, Entry, Image, Label, ListBox, ListBoxRow, Orientation,
@@ -65,7 +66,7 @@ fn delete_custom(list: &ListBox, stack: &Stack, state: &Shared, id: &str) {
     if let Some(child) = stack.child_by_name(id) {
         stack.remove(&child);
     }
-    super::state::save(&state.borrow());
+    crate::state::save(&state.borrow());
     fill_custom(list, stack, state);
 }
 
@@ -76,7 +77,7 @@ fn add_custom(list: &ListBox, stack: &Stack, state: &Shared, title: String, url:
         url,
     };
     state.borrow_mut().custom_pages.push(cp.clone());
-    super::state::save(&state.borrow());
+    crate::state::save(&state.borrow());
     pages::add_custom_view(stack, &cp);
     fill_custom(list, stack, state);
     stack.set_visible_child_name(&cp.id);
@@ -155,7 +156,7 @@ fn make_row(page: &Page) -> ListBoxRow {
     content.set_margin_bottom(8);
     content.set_margin_start(8);
     //content.append(&Image::from_icon_name(page.icon));
-    content.append(&super::icons::icon(page.icon));
+    content.append(&crate::theme::icons::icon(page.icon));
     //content.append(&Label::new(Some(page.title.trim())));
     content.append(
         &Label::builder()
@@ -172,7 +173,7 @@ fn make_row(page: &Page) -> ListBoxRow {
         .visible(false)
         .build();
     let weak = badge.downgrade();
-    super::badges::watch(page.id, move |n| {
+    crate::state::badges::watch(page.id, move |n| {
         if let Some(b) = weak.upgrade() {
             b.set_visible(n > 0);
             b.set_label(&if n > 99 {

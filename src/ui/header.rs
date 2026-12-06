@@ -1,7 +1,7 @@
 //src/ui/header.rs
 use super::accounts::Accounts;
 use super::notifications::Notifications;
-use super::state::Shared;
+use crate::state::Shared;
 use gtk::prelude::*;
 use gtk::{
     Box as GtkBox, Button, HeaderBar, Orientation, Revealer, SearchEntry, Stack, ToggleButton,
@@ -11,7 +11,7 @@ use webkit6::WebView;
 
 use super::menu;
 use super::pages::PAGES;
-use super::webview::current_webview;
+use crate::web::webview::current_webview;
 
 pub struct Header {
     pub bar: HeaderBar,

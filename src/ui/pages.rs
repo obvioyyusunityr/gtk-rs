@@ -4,10 +4,10 @@
 use gtk::prelude::*;
 use gtk::{Stack, StackTransitionType, Widget};
 
-use super::chat;
-use super::settings;
-use super::state::{CustomPage, Shared};
-use super::webview;
+use crate::net::chat;
+use crate::state::{CustomPage, Shared};
+use crate::ui::settings;
+use crate::web::webview;
 
 #[derive(PartialEq, Clone, Copy)]
 pub enum Group {
@@ -89,7 +89,7 @@ pub const PAGES: &[Page] = &[
     Page {
         id: "expenses",
         title: "Expenses",
-        icon: "accessories-calculator-symbolic", // or "wallet-symbolic"
+        icon: "embedded:analytics", // or "wallet-symbolic"
         url: "https://hypr.land/news/26_lua/",
         group: Group::Work,
         parent: Some("business"),

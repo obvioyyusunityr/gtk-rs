@@ -1,6 +1,8 @@
 //src/ui/window.rs
-use super::state;
-use super::{header, menu, pages, sidebar, style};
+use crate::state;
+use crate::theme::style;
+use crate::ui::{header, menu, pages, sidebar};
+
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::{gio, Application, ApplicationWindow, Box as GtkBox, Orientation};
@@ -199,7 +201,7 @@ pub fn build(app: &Application) {
                         .child_by_name(page.id)
                         .and_then(|w| w.downcast::<webkit6::WebView>().ok())
                     {
-                        super::webview::set_dark(&wv, style::is_dark())
+                        crate::web::webview::set_dark(&wv, style::is_dark())
                     }
                 }
             }
