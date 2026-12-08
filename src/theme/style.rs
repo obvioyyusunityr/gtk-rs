@@ -26,6 +26,15 @@ const HEADER_BUTTONS: &[&str] = &[
 // Static CSS (defaults that follow the GTK theme)
 // ---------------------------------------------------------------------------
 const BASE_CSS: &str = r#"
+/* Section header ("Pages  +"): small and muted, like the picture */
+.section-label { font-size: 12px; font-weight: 600; opacity: 0.65; }
+.section-toggle { padding: 2px 8px; min-height: 28px; border-radius: 8px; }
+.section-add { padding: 2px; min-width: 28px; min-height: 28px; border-radius: 8px; opacity: 0.65; }
+.section-add:hover { opacity: 1; }
+
+/* Trailing action on a row (delete): faint until you hover the row */
+.row-action { opacity: 0; min-width: 24px; min-height: 24px; padding: 0; }
+row:hover .row-action, row:selected .row-action { opacity: 1; }
 button.sidebar-toggle:checked { background: #3584e4; color: white; }
 button.sidebar-toggle:active  { background: #1c71d8; color: white; }
 

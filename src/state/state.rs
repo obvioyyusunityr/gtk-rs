@@ -75,4 +75,13 @@ pub struct CustomPage {
     pub id: String,
     pub title: String,
     pub url: String,
+    // Sidebar category: "top", "overview", "work" or "footer".
+    #[serde(default = "default_group")]
+    pub group: String,
+    /// Id of the page it is nested under (built-in or your own), if any.
+    #[serde(default)]
+    pub parent: Option<String>,
+}
+fn default_group() -> String {
+    "work".into()
 }

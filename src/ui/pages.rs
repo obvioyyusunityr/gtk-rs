@@ -17,6 +17,76 @@ pub enum Group {
     Footer,
 }
 
+impl Group {
+    pub const ALL: [Group; 4] = [Group::Top, Group::Overview, Group::Work, Group::Footer];
+
+    /// How it is saved in state.json.
+    pub fn key(self) -> &'static str {
+        match self {
+            Group::Top => "top",
+            Group::Overview => "overview",
+            Group::Work => "work",
+            Group::Footer => "footer",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Group> {
+        match k {
+            "top" => Some(Group::Top),
+            "overview" => Some(Group::Overview),
+            "work" => Some(Group::Work),
+            "footer" => Some(Group::Footer),
+            _ => None,
+        }
+    }
+
+    /// The label on the category header.
+    pub fn title(self) -> &'static str {
+        match self {
+            Group::Top => "Main",
+            Group::Overview => "Overview",
+            Group::Work => "Work",
+            Group::Footer => "More",
+        }
+    }
+}
+
+/// A page as the sidebar sees it: built-in or made by the user.
+#[derive(Clone)]
+pub struct Entry {
+    pub id: String,
+    pub title: String,
+    pub icon: String,
+    pub group: Group,
+    pub parent: Option<String>,
+    pub custom: bool,
+}
+
+/// The built-in PAGES plus the user's own pages.
+pub fn entries(state: &Shared) -> Vec<Entry> {
+    let mut all: Vec<Entry> = PAGES
+        .iter()
+        .map(|p| Entry {
+            id: p.id.to_string(),
+            title: p.title.trim().to_string(),
+            icon: p.icon.to_string(),
+            group: p.group,
+            parent: p.parent.map(|s| s.to_string()),
+            custom: false,
+        })
+        .collect();
+    for cp in state.borrow().custom_pages.iter() {
+        all.push(Entry {
+            id: cp.id.clone(),
+            title: cp.title.clone(),
+            icon: "web-browser-symbolic".to_string(),
+            group: Group::from_key(&cp.group).unwrap_or(Group::Work),
+            parent: cp.parent.clone(),
+            custom: true,
+        });
+    }
+    all
+}
 pub struct Page {
     pub id: &'static str,
     pub title: &'static str,
