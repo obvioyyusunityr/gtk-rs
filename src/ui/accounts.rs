@@ -1,3 +1,8 @@
+//src/ui/accounts.rs
+//! The account button in the header and its popover, laid out like Brave's
+//! profile menu: a card for the current account, a list of the other accounts,
+//! then action rows (add, sign out, manage).
+
 use gtk::prelude::*;
 use gtk::{
     Align, Box as GtkBox, Button, Entry, Image, Label, ListBox, MenuButton, Orientation, Popover,
@@ -31,12 +36,36 @@ fn set_avatar_text(avatar: &Label, text: Option<&str>) {
         .map(|c| c.to_uppercase().to_string())
         .unwrap_or_else(|| "?".into());
     avatar.set_label(&initial);
-    // Same name -> same colour.
 
+    // Same name -> same colour.
     let hash = text
         .bytes()
         .fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
     avatar.add_css_class(&format!("avatar-{}", hash % 6));
+}
+
+/// A full-width menu row: icon, then text, left-aligned.
+fn action_row(icon: &str, text: &str) -> Button {
+    let inner = GtkBox::new(Orientation::Horizontal, 12);
+    inner.append(&Image::from_icon_name(icon));
+    inner.append(
+        &Label::builder()
+            .label(text)
+            .xalign(0.0)
+            .hexpand(true)
+            .build(),
+    );
+    Button::builder()
+        .child(&inner)
+        .css_classes(["flat", "account-action"])
+        .build()
+}
+
+fn thin_divider() -> Separator {
+    let sep = Separator::new(Orientation::Horizontal);
+    sep.set_margin_top(6);
+    sep.set_margin_bottom(6);
+    sep
 }
 
 #[derive(Clone)]
@@ -45,9 +74,11 @@ pub struct Accounts {
     state: Shared,
     popover: Popover,
     list: ListBox,
+    others_label: Label,
     small_avatar: Label,
     big_avatar: Label,
     name: Label,
+    subtitle: Label,
     sign_out: Button,
     on_change: Rc<dyn Fn(Option<String>)>,
 }
@@ -56,46 +87,55 @@ impl Accounts {
     /// `on_change` runs whenever the active account changes (None = signed out).
     pub fn new(state: &Shared, on_change: impl Fn(Option<String>) + 'static) -> Self {
         let small_avatar = avatar(24, None);
-        let big_avatar = avatar(48, None);
 
-        let name = Label::builder()
-            .halign(Align::Start)
-            .css_classes(["heading"])
+        // Card for the current account: big avatar, name, status.
+        let big_avatar = avatar(64, None);
+        big_avatar.add_css_class("avatar-big");
+        let name = Label::builder().css_classes(["account-name"]).build();
+        let subtitle = Label::builder().css_classes(["account-sub"]).build();
+        let card = GtkBox::new(Orientation::Vertical, 6);
+        card.add_css_class("account-card");
+        card.append(&big_avatar);
+        card.append(&name);
+        card.append(&subtitle);
+
+        // The other accounts.
+        let others_label = Label::builder()
+            .label("Other accounts")
+            .xalign(0.0)
+            .css_classes(["account-heading"])
             .build();
-        let top = GtkBox::new(Orientation::Horizontal, 12);
-        top.append(&big_avatar);
-        top.append(&name);
-
         let list = ListBox::builder()
             .selection_mode(SelectionMode::None)
             .css_classes(["navigation-sidebar"])
             .build();
 
-        // "Add account" reveals an entry inline, which avoids a separate dialog.
-        let entry = Entry::builder().placeholder_text("Account name").build();
+        // Actions. "Add account" reveals an entry inline, with no separate dialog.
+        let entry = Entry::builder()
+            .placeholder_text("Account name")
+            .margin_start(4)
+            .margin_end(4)
+            .margin_bottom(4)
+            .build();
         let entry_revealer = Revealer::builder().child(&entry).build();
-        let add_btn = Button::with_label("Add account");
-        add_btn.add_css_class("flat");
-        let sign_out = Button::with_label("Sign out");
-        sign_out.add_css_class("flat");
+        let add_btn = action_row("contact-new-symbolic", "Add account");
+        let sign_out = action_row("system-log-out-symbolic", "Sign out");
+        let manage = action_row("applications-system-symbolic", "Manage accounts");
 
-        let content = GtkBox::new(Orientation::Vertical, 6);
-        for m in ["top", "bottom", "start", "end"] {
-            match m {
-                "top" => content.set_margin_top(10),
-                "bottom" => content.set_margin_bottom(10),
-                "start" => content.set_margin_start(10),
-                _ => content.set_margin_end(10),
-            }
-        }
-        content.set_width_request(260);
-        content.append(&top);
-        content.append(&Separator::new(Orientation::Horizontal));
+        let content = GtkBox::new(Orientation::Vertical, 2);
+        content.set_margin_top(8);
+        content.set_margin_bottom(8);
+        content.set_margin_start(8);
+        content.set_margin_end(8);
+        content.set_width_request(300);
+        content.append(&card);
+        content.append(&others_label);
         content.append(&list);
-        content.append(&Separator::new(Orientation::Horizontal));
-        content.append(&entry_revealer);
+        content.append(&thin_divider());
         content.append(&add_btn);
+        content.append(&entry_revealer);
         content.append(&sign_out);
+        content.append(&manage);
 
         let popover = Popover::new();
         popover.set_has_arrow(false);
@@ -110,9 +150,11 @@ impl Accounts {
             state: state.clone(),
             popover,
             list,
+            others_label,
             small_avatar,
             big_avatar,
             name,
+            subtitle,
             sign_out: sign_out.clone(),
             on_change: Rc::new(on_change),
         };
@@ -135,6 +177,14 @@ impl Accounts {
         sign_out.connect_clicked({
             let this = this.clone();
             move |_| this.set_active(None)
+        });
+        // Opens the Settings page through the app's "preferences" action.
+        manage.connect_clicked({
+            let popover = this.popover.clone();
+            move |b| {
+                popover.popdown();
+                let _ = b.activate_action("app.preferences", None);
+            }
         });
         this.popover.connect_closed({
             let r = entry_revealer.clone();
@@ -184,33 +234,44 @@ impl Accounts {
             (s.accounts.clone(), s.account.clone())
         };
 
+        // The card and the header button.
         self.name
-            .set_label(active.as_deref().unwrap_or("Signed out"));
+            .set_label(active.as_deref().unwrap_or("Not signed in"));
+        self.subtitle.set_label(if active.is_some() {
+            "Signed in"
+        } else {
+            "Pick an account below"
+        });
         set_avatar_text(&self.small_avatar, active.as_deref());
         set_avatar_text(&self.big_avatar, active.as_deref());
         self.sign_out.set_sensitive(active.is_some());
 
+        // The list shows the other accounts only, like Brave.
+        let others: Vec<String> = accounts
+            .into_iter()
+            .filter(|a| Some(a.as_str()) != active.as_deref())
+            .collect();
+        self.others_label.set_visible(!others.is_empty());
+        self.list.set_visible(!others.is_empty());
+
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
-        for acc in accounts {
-            let label_box = GtkBox::new(Orientation::Horizontal, 8);
-            label_box.append(&avatar(24, Some(&acc)));
+        for acc in others {
+            let label_box = GtkBox::new(Orientation::Horizontal, 12);
+            label_box.append(&avatar(28, Some(&acc)));
             label_box.append(
                 &Label::builder()
                     .label(&acc)
                     .hexpand(true)
-                    .halign(Align::Start)
+                    .xalign(0.0)
                     .build(),
             );
-            if active.as_deref() == Some(acc.as_str()) {
-                label_box.append(&Image::from_icon_name("object-select-symbolic"));
-            }
 
             let pick = Button::builder()
                 .child(&label_box)
                 .hexpand(true)
-                .css_classes(["flat"])
+                .css_classes(["flat", "account-action"])
                 .build();
             pick.connect_clicked({
                 let (this, acc) = (self.clone(), acc.clone());
@@ -219,12 +280,17 @@ impl Accounts {
 
             let del = Button::builder()
                 .icon_name("user-trash-symbolic")
-                .css_classes(["flat"])
+                .css_classes(["flat", "row-action"])
+                .valign(Align::Center)
                 .tooltip_text("Remove account")
                 .build();
             del.connect_clicked({
                 let (this, acc) = (self.clone(), acc.clone());
-                move |_| this.remove(&acc)
+                move |_| {
+                    // Deferred: the rebuild destroys this button.
+                    let (this, acc) = (this.clone(), acc.clone());
+                    gtk::glib::idle_add_local_once(move || this.remove(&acc));
+                }
             });
 
             let row = GtkBox::new(Orientation::Horizontal, 0);

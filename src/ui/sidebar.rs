@@ -1,6 +1,7 @@
 //src/ui/sidebar.rs
-//! The sidebar. Every category (Main, Overview, Work, More) has a header with a
-//! "+" button, and every top-level page has a "+" for adding sub pages.
+//! The sidebar. Every category (Main, Overview, Work) has a header with a "+"
+//! button, and most top-level pages have a "+" for adding sub pages. The More
+//! category is fixed: always open, no "+".
 //! Rows come from `pages::entries()`: the built-in PAGES table plus the user's
 //! own pages from state.json.
 
@@ -180,50 +181,68 @@ fn divider() -> Separator {
     sep
 }
 
-/// "▾ Title ........ +" above a collapsible list.
-fn section_header(title: &str, body: &Revealer, on_add: impl Fn(&Button) + 'static) -> GtkBox {
-    let chevron = Image::from_icon_name("pan-down-symbolic");
+/// "▾ Title ........ +" above a list. `collapsible` adds the chevron and lets a
+/// click on the title fold the list; `addable` adds the "+" button.
+fn section_header(
+    title: &str,
+    body: &Revealer,
+    collapsible: bool,
+    addable: bool,
+    on_add: impl Fn(&Button) + 'static,
+) -> GtkBox {
     let name = Label::builder()
         .label(title)
         .xalign(0.0)
         .hexpand(true)
         .css_classes(["section-label"])
         .build();
-    let inner = GtkBox::new(Orientation::Horizontal, 6);
-    inner.append(&chevron);
-    inner.append(&name);
-
-    // Clicking the title folds or unfolds the list.
-    let toggle = Button::builder()
-        .child(&inner)
-        .hexpand(true)
-        .css_classes(["flat", "section-toggle"])
-        .build();
-    toggle.connect_clicked({
-        let (body, chevron) = (body.clone(), chevron.clone());
-        move |_| {
-            let open = !body.reveals_child();
-            body.set_reveal_child(open);
-            chevron.set_icon_name(Some(if open {
-                "pan-down-symbolic"
-            } else {
-                "pan-end-symbolic"
-            }));
-        }
-    });
-
-    let add = Button::builder()
-        .icon_name("list-add-symbolic")
-        .css_classes(["flat", "section-add"])
-        .tooltip_text("New page")
-        .build();
-    add.connect_clicked(move |b| on_add(b));
 
     let header = GtkBox::new(Orientation::Horizontal, 0);
     header.set_margin_start(6);
     header.set_margin_end(12);
-    header.append(&toggle);
-    header.append(&add);
+
+    if collapsible {
+        // Clicking the title folds or unfolds the list.
+        let chevron = Image::from_icon_name("pan-down-symbolic");
+        let inner = GtkBox::new(Orientation::Horizontal, 6);
+        inner.append(&chevron);
+        inner.append(&name);
+
+        let toggle = Button::builder()
+            .child(&inner)
+            .hexpand(true)
+            .css_classes(["flat", "section-toggle"])
+            .build();
+        toggle.connect_clicked({
+            let (body, chevron) = (body.clone(), chevron.clone());
+            move |_| {
+                let open = !body.reveals_child();
+                body.set_reveal_child(open);
+                chevron.set_icon_name(Some(if open {
+                    "pan-down-symbolic"
+                } else {
+                    "pan-end-symbolic"
+                }));
+            }
+        });
+        header.append(&toggle);
+    } else {
+        // Plain title: no chevron, nothing to click. The margin lines the text
+        // up with the other headers (button padding + chevron + gap).
+        name.set_margin_start(30);
+        header.append(&name);
+    }
+
+    if addable {
+        let add = Button::builder()
+            .icon_name("list-add-symbolic")
+            .css_classes(["flat", "section-add"])
+            .tooltip_text("New page")
+            .build();
+        add.connect_clicked(move |b| on_add(b));
+        header.append(&add);
+    }
+
     header
 }
 
@@ -232,6 +251,13 @@ fn new_list() -> ListBox {
         .selection_mode(SelectionMode::Single)
         .css_classes(["navigation-sidebar"])
         .build()
+}
+
+/// Pages that can't have sub pages: sub pages themselves, the More category,
+/// and the pages listed here.
+fn takes_sub_pages(entry: &Entry) -> bool {
+    const NO_SUBS: [&str; 3] = [crate::net::chat::PAGE_ID, "settings", "trash"];
+    entry.parent.is_none() && entry.group != Group::Footer && !NO_SUBS.contains(&entry.id.as_str())
 }
 
 // ---------- rows ----------
@@ -276,8 +302,8 @@ fn make_row(entry: &Entry, has_children: bool, ctx: &Rc<Ctx>) -> ListBoxRow {
         content.append(&Image::from_icon_name("pan-end-symbolic"));
     }
 
-    // "+" adds a sub page. Only top-level pages take them (one level deep).
-    if entry.parent.is_none() {
+    // "+" adds a sub page (one level deep, and not on every page).
+    if takes_sub_pages(entry) {
         let add = Button::builder()
             .icon_name("list-add-symbolic")
             .css_classes(["flat", "row-action"])
@@ -437,10 +463,10 @@ fn walk(w: &gtk::Widget, q: &str) {
 
 pub fn build(stack: &Stack, state: &Shared) -> Revealer {
     let title = Label::builder()
-        .label("Duck Finance Management")
+        .label("Duck Finance ") /*Management*/
         .halign(Align::Start)
         .xalign(0.0)
-        .wrap(true)
+        .wrap(false)
         .max_width_chars(12)
         .margin_top(14)
         .margin_bottom(10)
@@ -459,7 +485,9 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
         lists,
     });
 
-    // Each category: a header with "+", and its (collapsible) list.
+    // Each category: a header, and its list. More is pinned below the
+    // scrolling area, always open, and has no "+".
+    // app-title
     let mut footer: Option<(GtkBox, Revealer)> = None;
     let mut first = true;
     for (group, list) in &ctx.lists {
@@ -478,10 +506,11 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
                 });
             }
         };
-        let header = section_header(group.title(), &body, on_add);
+        let fixed = group == Group::Footer;
+        let header = section_header(group.title(), &body, !fixed, !fixed, on_add);
 
-        if group == Group::Footer {
-            footer = Some((header, body)); // pinned below the scrolling area
+        if fixed {
+            footer = Some((header, body));
             continue;
         }
         if !first {

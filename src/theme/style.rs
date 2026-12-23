@@ -5,9 +5,8 @@ use gtk::{gdk, CssProvider};
 // Presets offered in Settings
 // ---------------------------------------------------------------------------
 
-pub const CHROME_PRESETS: &[&str] = &[
-    "#1e1e2e", "#2b3a55", "#1f3d36", "#3b2a4a", "#4a2c2a", "#e8e4db", "#dfe6ee",
-];
+pub const CHROME_DARK_PRESETS: &[&str] = &["#1e1e2e", "#2b3a55", "#1f3d36", "#3b2a4a", "#4a2c2a"];
+pub const CHROME_LIGHT_PRESETS: &[&str] = &["#e8e4db", "#dfe6ee", "#dcebe0", "#f2e1df", "#e8e2f2"];
 pub const ACCENT_PRESETS: &[&str] = &[
     "#3584e4", "#33b074", "#e5a50a", "#e66100", "#9141ac", "#e01b24",
 ];
@@ -140,6 +139,19 @@ button.swatch {
     border: 2px solid alpha(currentColor, 0.25);
 }
 
+/* Accounts popover, laid out like Brave's profile menu */
+.account-card {
+    background: alpha(@theme_fg_color, 0.08);
+    border-radius: 12px;
+    padding: 18px 12px;
+}
+.account-name { font-weight: 700; font-size: 16px; }
+.account-sub { font-size: 12px; opacity: 0.6; }
+.account-heading { font-size: 12px; font-weight: 700; opacity: 0.7; margin: 10px 8px 4px; }
+.account-action { border-radius: 8px; padding: 8px 10px; }
+.avatar-big { font-size: 28px; }
+popover > contents { border-radius: 12px; }
+
 .avatar {
     border-radius: 999px;
     color: white;
@@ -248,8 +260,9 @@ fn header_selectors(suffix: &str) -> String {
 
 /// One `.sw-xxxxxx` rule per preset colour.
 fn swatch_css() -> String {
-    CHROME_PRESETS
+    CHROME_DARK_PRESETS
         .iter()
+        .chain(CHROME_LIGHT_PRESETS)
         .chain(ACCENT_PRESETS)
         .map(|h| {
             format!(
@@ -307,6 +320,14 @@ pub fn set_scheme(choice: Option<bool>) {
             Some(true) => gtk::InterfaceColorScheme::Dark,
             Some(false) => gtk::InterfaceColorScheme::Light,
         });
+
+        // Outside Hyprland/GNOME many themes ignore color-scheme alone.
+        // Pin Adwaita light/dark when the user forces a mode (change names if needed).
+        match choice {
+            Some(true) => s.set_gtk_theme_name(Some("Adwaita-dark")),
+            Some(false) => s.set_gtk_theme_name(Some("Adwaita")),
+            None => {}
+        }
     }
 }
 

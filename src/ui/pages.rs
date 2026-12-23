@@ -117,6 +117,14 @@ pub const PAGES: &[Page] = &[
         parent: None,
     },
     Page {
+        id: "schedule",
+        title: "Schedule",
+        icon: "x-office-calendar-symbolic",
+        url: "http://127.0.0.1/",
+        group: Group::Top,
+        parent: None,
+    },
+    Page {
         id: "dashboard",
         title: "Dashboard",
         icon: "view-grid-symbolic",
@@ -135,7 +143,7 @@ pub const PAGES: &[Page] = &[
     Page {
         id: chat::PAGE_ID,
         title: "Chats",
-        icon: "mail-unread-symbolic",
+        icon: "embedded:chat",
         url: "", // native: the chat app (see chat.rs)
         group: Group::Overview,
         parent: None,
@@ -157,14 +165,6 @@ pub const PAGES: &[Page] = &[
         parent: None,
     },
     Page {
-        id: "expenses",
-        title: "Expenses",
-        icon: "embedded:analytics", // or "wallet-symbolic"
-        url: "https://hypr.land/news/26_lua/",
-        group: Group::Work,
-        parent: Some("business"),
-    },
-    Page {
         id: "riders",
         title: "Riders",
         icon: "embedded:rider",
@@ -177,6 +177,14 @@ pub const PAGES: &[Page] = &[
         title: "Assets",
         icon: "package-x-generic-symbolic",
         url: "http://127.0.0.1/",
+        group: Group::Work,
+        parent: None,
+    },
+    Page {
+        id: "expenses",
+        title: "Expenses",
+        icon: "embedded:analytics", // or "wallet-symbolic"
+        url: "https://hypr.land/news/26_lua/",
         group: Group::Work,
         parent: None,
     },

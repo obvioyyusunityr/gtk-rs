@@ -9,6 +9,7 @@ const ICON_PX: i32 = 20;
 fn embedded(name: &str) -> Option<Vec<u8>> {
     match name {
         "rider" => Some(include_bytes!("../../assets/bike-rider-black-icon.png").to_vec()),
+        "chat" => Some(include_bytes!("../../assets/chat.png").to_vec()),
         // The SVG is light grey (#e3e3e3). Draw it black here, so the existing
         // `window.dark .file-icon` rule turns it white in dark mode, like the rider.
         "analytics" => Some(

@@ -23,10 +23,6 @@ pub fn build(app: &Application) {
     style::load();
 
     let state = state::load();
-    {
-        let s = state.borrow();
-        style::set_colors(s.chrome_color.as_deref(), s.accent_color.as_deref());
-    }
     let stack = pages::build(&state);
     let revealer = sidebar::build(&stack, &state);
     let header = header::build(&revealer, &stack, &state);
@@ -189,6 +185,8 @@ pub fn build(app: &Application) {
 
     header_rev.add_controller(leave);
     //close_request
+    // Apply saved System/Light/Dark before first paint
+    style::set_scheme(state.borrow().dark);
     sync_dark_class(&window);
 
     if let Some(settings) = gtk::Settings::default() {

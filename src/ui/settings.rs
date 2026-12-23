@@ -185,24 +185,74 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
     });
 
     // --- Colours ---
-    let (chrome, accent) = {
+    // Move a light preset saved by an older version into the light slot.
+    {
+        let mut s = state.borrow_mut();
+        let old_light = s
+            .chrome_color
+            .as_deref()
+            .is_some_and(|c| style::CHROME_LIGHT_PRESETS.contains(&c));
+        if old_light {
+            s.chrome_color_light = s.chrome_color.take();
+        }
+    }
+    let (dark_chrome, light_chrome, accent) = {
         let s = state.borrow();
-        (s.chrome_color.clone(), s.accent_color.clone())
+        (
+            s.chrome_color.clone(),
+            s.chrome_color_light.clone(),
+            s.accent_color.clone(),
+        )
     };
-    let chrome_picker = color_picker(style::CHROME_PRESETS, chrome.as_deref(), {
+    let refresh_colors = {
         let state = state.clone();
+        move || {
+            let s = state.borrow();
+            style::set_colors(s.chrome(style::is_dark()), s.accent_color.as_deref());
+        }
+    };
+    let dark_picker = color_picker(style::CHROME_DARK_PRESETS, dark_chrome.as_deref(), {
+        let (state, refresh) = (state.clone(), refresh_colors.clone());
         move |c| {
-            let mut s = state.borrow_mut();
-            s.chrome_color = c;
-            style::set_colors(s.chrome_color.as_deref(), s.accent_color.as_deref());
+            state.borrow_mut().chrome_color = c;
+            refresh();
         }
     });
+    let light_picker = color_picker(style::CHROME_LIGHT_PRESETS, light_chrome.as_deref(), {
+        let (state, refresh) = (state.clone(), refresh_colors.clone());
+        move |c| {
+            state.borrow_mut().chrome_color_light = c;
+            refresh();
+        }
+    });
+    let chrome_picker = GtkBox::new(Orientation::Horizontal, 0);
+    chrome_picker.append(&dark_picker);
+    chrome_picker.append(&light_picker);
+
+    // Show the swatches and colour that belong to the current mode.
+    let sync_theme = Rc::new({
+        let refresh = refresh_colors.clone();
+        move || {
+            let dark = style::is_dark();
+            dark_picker.set_visible(dark);
+            light_picker.set_visible(!dark);
+            refresh();
+        }
+    });
+    sync_theme();
+    if let Some(s) = gtk::Settings::default() {
+        s.connect_gtk_interface_color_scheme_notify({
+            let f = sync_theme.clone();
+            move |_| f()
+        });
+        s.connect_gtk_theme_name_notify(move |_| sync_theme());
+    }
     let accent_picker = color_picker(style::ACCENT_PRESETS, accent.as_deref(), {
         let state = state.clone();
         move |c| {
             let mut s = state.borrow_mut();
             s.accent_color = c;
-            style::set_colors(s.chrome_color.as_deref(), s.accent_color.as_deref());
+            style::set_colors(s.chrome(style::is_dark()), s.accent_color.as_deref());
         }
     });
 

@@ -15,7 +15,8 @@ pub struct State {
     pub header_visible: bool,
     pub page: String,
     pub dark: Option<bool>,           // None = follow the system
-    pub chrome_color: Option<String>, // header + sidebar background (hex)
+    pub chrome_color: Option<String>, // header + sidebar background in dark mode (hex)
+    pub chrome_color_light: Option<String>, // same, in light mode
     pub accent_color: Option<String>, // toggle, selection, switches (hex)
     pub frosted: bool,                // translucent header + sidebar (compositor blur)
     pub devtools: bool,
@@ -35,6 +36,7 @@ impl Default for State {
             page: "home".into(),
             dark: None,
             chrome_color: None,
+            chrome_color_light: None,
             accent_color: None,
             frosted: true,
             devtools: true,
@@ -50,6 +52,17 @@ fn path() -> PathBuf {
     glib::user_config_dir()
         .join("gtk-sidebar")
         .join("state.json")
+}
+
+impl State {
+    /// The header/sidebar colour for the current mode.
+    pub fn chrome(&self, dark: bool) -> Option<&str> {
+        if dark {
+            self.chrome_color.as_deref()
+        } else {
+            self.chrome_color_light.as_deref()
+        }
+    }
 }
 
 pub fn load() -> Shared {
