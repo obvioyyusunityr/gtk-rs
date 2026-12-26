@@ -12,15 +12,23 @@ use crate::theme::icons;
 use gtk::prelude::*;
 use gtk::{
     glib, Align, Box as GtkBox, Button, Entry as TextEntry, Image, Label, ListBox, ListBoxRow,
-    Orientation, PolicyType, Revealer, RevealerTransitionType, ScrolledWindow, SelectionMode,
+    Orientation, Overlay, PolicyType, Popover, PositionType, Revealer, RevealerTransitionType, ScrolledWindow, SelectionMode,
     Separator, Stack, Window,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+const WIDTH: i32 = 200;
+const RAIL_WIDTH: i32 = 60;
 
 // ---------- what is currently in the sidebar ----------
 
 thread_local! {
     static ENTRIES: RefCell<Vec<Entry>> = RefCell::new(Vec::new());
+    /// Each foldable section: its list and the chevron showing its state.
+    static SECTIONS: RefCell<Vec<(Revealer, Image)>> = RefCell::new(Vec::new());
 }
 
 /// Every page shown in the sidebar right now (built-in and user-made).
@@ -200,6 +208,7 @@ fn section_header(
     let header = GtkBox::new(Orientation::Horizontal, 0);
     header.set_margin_start(6);
     header.set_margin_end(12);
+    header.add_css_class("rail-hide");
 
     if collapsible {
         // Clicking the title folds or unfolds the list.
@@ -225,6 +234,7 @@ fn section_header(
                 }));
             }
         });
+        SECTIONS.with(|s| s.borrow_mut().push((body.clone(), chevron)));
         header.append(&toggle);
     } else {
         // Plain title: no chevron, nothing to click. The margin lines the text
@@ -262,51 +272,75 @@ fn takes_sub_pages(entry: &Entry) -> bool {
 
 // ---------- rows ----------
 
+/// A count pill that hides itself at zero.
+fn count_badge(id: &str) -> Label {
+    let badge = Label::builder()
+        .css_classes(["count-badge"])
+        .valign(Align::Center)
+        .visible(false)
+        .build();
+    let weak = badge.downgrade();
+    badges::watch(id, move |n| {
+        if let Some(b) = weak.upgrade() {
+            b.set_visible(n > 0);
+            b.set_label(&if n > 99 {
+                "99+".to_string()
+            } else {
+                n.to_string()
+            });
+        }
+    });
+    badge
+}
+
 fn make_row(entry: &Entry, has_children: bool, ctx: &Rc<Ctx>) -> ListBoxRow {
     let content = GtkBox::new(Orientation::Horizontal, 12);
     content.set_margin_top(8);
     content.set_margin_bottom(8);
     content.set_margin_start(8);
     content.set_margin_end(8);
-    content.append(&icons::icon(&entry.icon));
+    // The icon, with room for a corner badge in icon-only mode.
+    let icon = Overlay::new();
+    icon.set_child(Some(&icons::icon(&entry.icon)));
+    content.append(&icon);
     content.append(
         &Label::builder()
             .label(entry.title.trim())
             .xalign(0.0)
             .hexpand(true)
+            .css_classes(["rail-hide"])
             .build(),
     );
 
-    // Count badge (built-in pages only), driven by badges.rs
+    // Count badges (built-in pages only), driven by badges.rs
     if !entry.custom {
-        let badge = Label::builder()
-            .css_classes(["count-badge"])
-            .valign(Align::Center)
-            .visible(false)
-            .build();
-        let weak = badge.downgrade();
-        badges::watch(&entry.id, move |n| {
-            if let Some(b) = weak.upgrade() {
-                b.set_visible(n > 0);
-                b.set_label(&if n > 99 {
-                    "99+".to_string()
-                } else {
-                    n.to_string()
-                });
-            }
-        });
-        content.append(&badge);
+        let holder = GtkBox::new(Orientation::Horizontal, 0);
+        holder.add_css_class("rail-hide");
+        holder.append(&count_badge(&entry.id));
+        content.append(&holder);
+
+        let corner = GtkBox::new(Orientation::Horizontal, 0);
+        corner.add_css_class("rail-only");
+        corner.set_visible(false);
+        corner.set_halign(Align::End);
+        corner.set_valign(Align::Start);
+        let small = count_badge(&entry.id);
+        small.add_css_class("rail-badge");
+        corner.append(&small);
+        icon.add_overlay(&corner);
     }
 
     if has_children {
-        content.append(&Image::from_icon_name("pan-end-symbolic"));
+        let arrow = Image::from_icon_name("pan-end-symbolic");
+        arrow.add_css_class("rail-hide");
+        content.append(&arrow);
     }
 
     // "+" adds a sub page (one level deep, and not on every page).
     if takes_sub_pages(entry) {
         let add = Button::builder()
             .icon_name("list-add-symbolic")
-            .css_classes(["flat", "row-action"])
+            .css_classes(["flat", "row-action", "rail-hide"])
             .valign(Align::Center)
             .tooltip_text("Add sub page")
             .build();
@@ -326,7 +360,7 @@ fn make_row(entry: &Entry, has_children: bool, ctx: &Rc<Ctx>) -> ListBoxRow {
     if entry.custom {
         let del = Button::builder()
             .icon_name("user-trash-symbolic")
-            .css_classes(["flat", "row-action"])
+            .css_classes(["flat", "row-action", "rail-hide"])
             .valign(Align::Center)
             .tooltip_text("Delete page")
             .build();
@@ -406,6 +440,44 @@ fn toggle_children(list: &ListBox, parent_id: &str, show: Option<bool>) {
     }
 }
 
+/// Popover with one button per sub page. Does nothing if there are none.
+fn show_children_menu(row: &ListBoxRow, parent_id: &str, stack: &Stack) {
+    let kids: Vec<Entry> = entries()
+        .into_iter()
+        .filter(|e| e.parent.as_deref() == Some(parent_id))
+        .collect();
+    if kids.is_empty() {
+        return;
+    }
+
+    let menu = GtkBox::new(Orientation::Vertical, 2);
+    let popover = Popover::builder()
+        .child(&menu)
+        .position(PositionType::Right)
+        .build();
+    for kid in kids {
+        let line = GtkBox::new(Orientation::Horizontal, 10);
+        line.append(&icons::icon(&kid.icon));
+        line.append(&Label::new(Some(&kid.title)));
+        let button = Button::builder().child(&line).css_classes(["flat"]).build();
+        button.connect_clicked({
+            let (stack, popover, id) = (stack.clone(), popover.clone(), kid.id);
+            move |_| {
+                popover.popdown();
+                stack.set_visible_child_name(&id);
+            }
+        });
+        menu.append(&button);
+    }
+    popover.set_parent(row);
+    // Deferred, so the popover isn't destroyed while it is still closing.
+    popover.connect_closed(|p| {
+        let p = p.clone();
+        glib::idle_add_local_once(move || p.unparent());
+    });
+    popover.popup();
+}
+
 /// Select the row named `name` in whichever list contains it.
 fn select_by_name(lists: &[ListBox], name: &str) {
     let parent = find(name).and_then(|e| e.parent);
@@ -459,6 +531,82 @@ fn walk(w: &gtk::Widget, q: &str) {
     }
 }
 
+// ---------- collapsing ----------
+
+thread_local! {
+    static COLLAPSED: Cell<bool> = Cell::new(false);
+    /// true = collapsing hides the sidebar; false = it shrinks to icons.
+    static COLLAPSE_HIDES: Cell<bool> = Cell::new(false);
+    static ROOT: RefCell<Option<Revealer>> = RefCell::new(None);
+}
+
+pub fn set_collapsed(root: &Revealer, collapsed: bool) {
+    COLLAPSED.set(collapsed);
+    apply_collapse(root);
+}
+
+/// Changed in Settings: takes effect straight away.
+pub fn set_collapse_hides(hides: bool) {
+    COLLAPSE_HIDES.set(hides);
+    ROOT.with(|r| {
+        if let Some(root) = r.borrow().as_ref() {
+            apply_collapse(root);
+        }
+    });
+}
+
+fn apply_collapse(root: &Revealer) {
+    let (collapsed, hides) = (COLLAPSED.get(), COLLAPSE_HIDES.get());
+    set_compact(root, collapsed && !hides);
+    root.set_reveal_child(!(collapsed && hides));
+}
+
+/// Shrink the sidebar to a strip of icons, or restore it.
+fn set_compact(root: &Revealer, compact: bool) {
+    let Some(outer) = root.child() else { return };
+    outer.set_width_request(if compact { RAIL_WIDTH } else { WIDTH });
+    apply_compact(&outer, compact);
+
+    // Folded sections can't be opened without their headers, so show them all.
+    SECTIONS.with(|s| {
+        for (body, chevron) in s.borrow().iter() {
+            let open = chevron.icon_name().as_deref() == Some("pan-down-symbolic");
+            body.set_reveal_child(compact || open);
+        }
+    });
+}
+
+fn apply_compact(w: &gtk::Widget, compact: bool) {
+    if w.has_css_class("rail-hide") {
+        w.set_visible(!compact);
+        return;
+    }
+    if w.has_css_class("rail-only") {
+        w.set_visible(compact);
+        return;
+    }
+    if let Some(scroller) = w.downcast_ref::<ScrolledWindow>() {
+        scroller.set_min_content_width(if compact { RAIL_WIDTH } else { WIDTH });
+    }
+    if let Some(row) = w.downcast_ref::<ListBoxRow>() {
+        if let Some(page) = find(row.widget_name().as_str()) {
+            // The title becomes a tooltip, and sub pages lose their indent.
+            row.set_tooltip_text(compact.then(|| page.title.trim()));
+            if page.parent.is_some() {
+                row.set_margin_start(if compact { 0 } else { 20 });
+            }
+        }
+        if let Some(content) = row.child() {
+            content.set_halign(if compact { Align::Center } else { Align::Fill });
+        }
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        apply_compact(&x, compact);
+        c = x.next_sibling();
+    }
+}
+
 // ---------- the sidebar ----------
 
 pub fn build(stack: &Stack, state: &Shared) -> Revealer {
@@ -471,7 +619,7 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
         .margin_top(14)
         .margin_bottom(10)
         .margin_start(12)
-        .css_classes(["app-title"])
+        .css_classes(["app-title", "rail-hide"])
         .build();
 
     let column = GtkBox::new(Orientation::Vertical, 0);
@@ -535,9 +683,15 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
             }
         });
         // Clicking a parent toggles its sub pages.
-        list.connect_row_activated(|list, row| {
+        // Icon-only sidebar: list them by name in a menu beside the icon.
+        let stack = stack.clone();
+        list.connect_row_activated(move |list, row| {
             let id = row.widget_name();
-            toggle_children(list, id.as_str(), None);
+            if COLLAPSED.get() && !COLLAPSE_HIDES.get() {
+                show_children_menu(row, id.as_str(), &stack);
+            } else {
+                toggle_children(list, id.as_str(), None);
+            }
         });
     }
 
@@ -556,14 +710,14 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
 
     let outer = GtkBox::new(Orientation::Vertical, 0);
     outer.add_css_class("sidebar-col");
-    outer.set_width_request(200);
+    outer.set_width_request(WIDTH);
     outer.set_hexpand(false); // the sidebar keeps its own width
 
     let scroller = ScrolledWindow::builder()
         .hscrollbar_policy(PolicyType::Never)
         .vexpand(true)
         .propagate_natural_width(false)
-        .min_content_width(200)
+        .min_content_width(WIDTH)
         .child(&column)
         .build();
 
@@ -574,11 +728,14 @@ pub fn build(stack: &Stack, state: &Shared) -> Revealer {
         outer.append(&body);
     }
 
-    Revealer::builder()
+    let root = Revealer::builder()
         .transition_type(RevealerTransitionType::SlideRight)
         .transition_duration(250)
         .reveal_child(true)
         .hexpand(false)
         .child(&outer)
-        .build()
+        .build();
+    COLLAPSE_HIDES.set(state.borrow().collapse_hides);
+    ROOT.with(|r| *r.borrow_mut() = Some(root.clone()));
+    root
 }

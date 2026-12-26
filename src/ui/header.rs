@@ -25,16 +25,16 @@ pub struct Header {
 /// Build the header bar: sidebar toggle, back/forward buttons, and a
 /// search entry in the title area.
 pub fn build(revealer: &Revealer, stack: &Stack, state: &Shared) -> Header {
-    // Sidebar toggle, bound directly to the revealer's state.
+    // Sidebar toggle: on = full sidebar, off = icons or hidden (see Settings).
     let toggle = ToggleButton::builder()
         .icon_name("sidebar-show-symbolic")
         .active(true)
         .css_classes(["sidebar-toggle"])
         .build();
-    toggle
-        .bind_property("active", revealer, "reveal-child")
-        .sync_create()
-        .build();
+    toggle.connect_active_notify({
+        let revealer = revealer.clone();
+        move |t| super::sidebar::set_collapsed(&revealer, !t.is_active())
+    });
 
     // Back / forward buttons, acting on whichever page is visible.
     let back = Button::from_icon_name("go-previous-symbolic");

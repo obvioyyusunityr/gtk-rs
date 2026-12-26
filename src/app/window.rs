@@ -70,9 +70,11 @@ pub fn build(app: &Application) {
     };
     round_top(header_visible);
     header_rev.connect_reveal_child_notify(move |r| round_top(r.reveals_child()));
-    header.toggle.connect_active_notify({
+
+    // A hidden sidebar leaves the card against the window edge: inset it.
+    revealer.connect_reveal_child_notify({
         let card = card.clone();
-        move |t| card.set_margin_start(if t.is_active() { 0 } else { 8 })
+        move |r| card.set_margin_start(if r.reveals_child() { 0 } else { 8 })
     });
 
     let root = GtkBox::new(Orientation::Vertical, 0);
@@ -97,7 +99,6 @@ pub fn build(app: &Application) {
     }
 
     header.toggle.set_active(sidebar);
-    card.set_margin_start(if sidebar { 0 } else { 8 });
     if stack.child_by_name(&page).is_some() {
         stack.set_visible_child_name(&page);
     }

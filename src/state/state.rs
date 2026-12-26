@@ -12,6 +12,7 @@ pub struct State {
     pub height: i32,
     pub maximized: bool,
     pub sidebar_visible: bool,
+    pub collapse_hides: bool, // collapsing hides the sidebar instead of showing icons
     pub header_visible: bool,
     pub page: String,
     pub dark: Option<bool>,           // None = follow the system
@@ -33,6 +34,7 @@ impl Default for State {
             height: 500,
             maximized: false,
             sidebar_visible: true,
+            collapse_hides: false,
             page: "home".into(),
             dark: None,
             chrome_color: None,

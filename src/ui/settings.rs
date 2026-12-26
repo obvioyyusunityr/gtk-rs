@@ -184,6 +184,18 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
         }
     });
 
+    // --- Collapsed sidebar: icons or hidden ---
+    let collapse = DropDown::from_strings(&["Icons only", "Hidden"]);
+    collapse.set_selected(u32::from(state.borrow().collapse_hides)); // before connecting
+    collapse.connect_selected_notify({
+        let state = state.clone();
+        move |dd| {
+            let hides = dd.selected() == 1;
+            state.borrow_mut().collapse_hides = hides;
+            super::sidebar::set_collapse_hides(hides);
+        }
+    });
+
     // --- Colours ---
     // Move a light preset saved by an older version into the light slot.
     {
@@ -300,6 +312,13 @@ pub fn build(stack: &Stack, state: &Shared) -> ScrolledWindow {
         "Frosted sidebar",
         "Translucent header and sidebar. Needs compositor blur (Hyprland)",
         &frosted,
+    ));
+
+    page.append(&Separator::new(Orientation::Horizontal));
+    page.append(&row(
+        "Collapsed sidebar",
+        "What the sidebar toggle leaves behind",
+        &collapse,
     ));
 
     ScrolledWindow::builder()

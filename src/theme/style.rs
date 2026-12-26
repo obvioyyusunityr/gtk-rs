@@ -126,6 +126,15 @@ color: @theme_fg_color;
     font-size: 11px;
     font-weight: 700;
 }
+.count-badge.rail-badge {
+    background: @theme_selected_bg_color;
+    color: @theme_selected_fg_color;
+    min-width: 12px;
+    min-height: 12px;
+    padding: 0 2px;
+    font-size: 9px;
+    margin: -6px -8px 0 0;
+}
 .sidebar-col separator {
     background: #333333;
     min-height: 1px;
