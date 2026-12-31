@@ -135,6 +135,23 @@ color: @theme_fg_color;
     font-size: 9px;
     margin: -6px -8px 0 0;
 }
+.new-badge {
+    background: @theme_selected_bg_color;
+    color: @theme_selected_fg_color;
+    border-radius: 8px;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 700;
+}
+.new-badge.new-dot {
+    background: #3584e4;
+    font-size: 1px;
+    min-width: 7px;
+    min-height: 7px;
+    padding: 0;
+    border-radius: 999px;
+    margin: -3px 0 0 -4px;
+}
 .sidebar-col separator {
     background: #333333;
     min-height: 1px;
@@ -198,6 +215,7 @@ headerbar.chrome { color: %FG%; }
 .sidebar-col { color: %FG%; }
 .sidebar-col separator { background: alpha(%FG%, 0.18); }
 .count-badge { background: alpha(%FG%, 0.18); }
+.count-badge.rail-badge { background: @theme_selected_bg_color; color: @theme_selected_fg_color; }
 
 /* Popovers keep the normal theme colours. */
 headerbar.chrome popover,
@@ -227,6 +245,8 @@ switch:checked { background: %BG%; background-image: none; color: %FG%; }
     border-color: alpha(%BG%, 0.35);
     box-shadow: inset -3px 0 0 %BG%;
 }
+.count-badge.rail-badge,
+.new-badge { background: %BG%; color: %FG%; }
 "#;
 
 thread_local! {

@@ -228,6 +228,11 @@ fn handle(
                 spawn_read_image(tx.clone(), path);
             }
         }
+        "notify" => {
+            if let Some(text) = call.args.message {
+                crate::ui::notifications::notify(&text);
+            }
+        }
         "send" => {
             let s = session.borrow();
             let Some(stream) = s.stream.as_ref() else {

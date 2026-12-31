@@ -293,6 +293,29 @@ fn count_badge(id: &str) -> Label {
     badge
 }
 
+/// Has the user still to open this new page?
+fn is_new(id: &str, state: &Shared) -> bool {
+    pages::NEW_PAGES.contains(&id) && !state.borrow().seen_new.iter().any(|s| s == id)
+}
+
+/// Hide `badge` and remember the page once it is the one showing.
+fn clear_when_opened(badge: &Label, id: &str, ctx: &Rc<Ctx>) {
+    let (weak, id, state) = (badge.downgrade(), id.to_string(), ctx.state.clone());
+    let check = move |stack: &Stack| {
+        let Some(badge) = weak.upgrade() else { return };
+        if stack.visible_child_name().as_deref() != Some(id.as_str()) {
+            return;
+        }
+        badge.set_visible(false);
+        if is_new(&id, &state) {
+            state.borrow_mut().seen_new.push(id.clone());
+            crate::state::save(&state.borrow());
+        }
+    };
+    check(&ctx.stack);
+    ctx.stack.connect_visible_child_name_notify(check);
+}
+
 fn make_row(entry: &Entry, has_children: bool, ctx: &Rc<Ctx>) -> ListBoxRow {
     let content = GtkBox::new(Orientation::Horizontal, 12);
     content.set_margin_top(8);
@@ -311,6 +334,31 @@ fn make_row(entry: &Entry, has_children: bool, ctx: &Rc<Ctx>) -> ListBoxRow {
             .css_classes(["rail-hide"])
             .build(),
     );
+
+    // "new" pill, or a dot on the icon when only icons show. The wrappers carry
+    // the rail classes, so a cleared badge stays hidden when the mode changes.
+    if is_new(&entry.id, &ctx.state) {
+        let pill = Label::builder()
+            .label("new")
+            .css_classes(["new-badge"])
+            .valign(Align::Center)
+            .build();
+        let holder = GtkBox::new(Orientation::Horizontal, 0);
+        holder.add_css_class("rail-hide");
+        holder.append(&pill);
+        content.append(&holder);
+        clear_when_opened(&pill, &entry.id, ctx);
+
+        let dot = Label::builder().css_classes(["new-badge", "new-dot"]).build();
+        let corner = GtkBox::new(Orientation::Horizontal, 0);
+        corner.add_css_class("rail-only");
+        corner.set_visible(false);
+        corner.set_halign(Align::Start);
+        corner.set_valign(Align::Start);
+        corner.append(&dot);
+        icon.add_overlay(&corner);
+        clear_when_opened(&dot, &entry.id, ctx);
+    }
 
     // Count badges (built-in pages only), driven by badges.rs
     if !entry.custom {
@@ -454,6 +502,7 @@ fn show_children_menu(row: &ListBoxRow, parent_id: &str, stack: &Stack) {
     let popover = Popover::builder()
         .child(&menu)
         .position(PositionType::Right)
+        .has_arrow(false)
         .build();
     for kid in kids {
         let line = GtkBox::new(Orientation::Horizontal, 10);

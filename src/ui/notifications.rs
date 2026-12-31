@@ -3,8 +3,22 @@ use gtk::{
     Align, Box as GtkBox, Button, Image, Label, ListBox, MenuButton, Orientation, Overlay, Popover,
     ScrolledWindow, SelectionMode,
 };
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+
+thread_local! {
+    /// The window's bell, so other parts of the app can post to it.
+    static BELL: RefCell<Option<Notifications>> = RefCell::new(None);
+}
+
+/// Add a notification to the bell from anywhere on the UI thread.
+pub fn notify(text: &str) {
+    BELL.with(|b| {
+        if let Some(bell) = b.borrow().as_ref() {
+            bell.push(text);
+        }
+    });
+}
 
 #[derive(Clone)]
 pub struct Notifications {
@@ -101,6 +115,7 @@ impl Notifications {
         });
 
         this.refresh();
+        BELL.with(|b| *b.borrow_mut() = Some(this.clone()));
         this
     }
 
@@ -109,6 +124,7 @@ impl Notifications {
         let label = Label::builder()
             .label(text)
             .wrap(true)
+            .selectable(true) // so an address can be copied
             .xalign(0.0)
             .margin_top(8)
             .margin_bottom(8)

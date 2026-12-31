@@ -8,6 +8,7 @@ pub type Shared = Rc<RefCell<State>>;
 #[serde(default)] // missing fields (older files) fall back to defaults
 pub struct State {
     pub custom_pages: Vec<CustomPage>,
+    pub seen_new: Vec<String>, // "new" pages already opened
     pub width: i32,
     pub height: i32,
     pub maximized: bool,
@@ -46,6 +47,7 @@ impl Default for State {
             accounts: Vec::new(),
             account: None,
             custom_pages: Vec::new(),
+            seen_new: Vec::new(),
         }
     }
 }

@@ -99,6 +99,11 @@ pub struct Page {
     pub parent: Option<&'static str>,
 }
 
+/// Ids of pages to mark "new". Add a page's id here when you introduce it;
+/// its badge goes away once the user has opened it.
+//pub const NEW_PAGES: &[&str] = &["schedule-2"];
+pub const NEW_PAGES: &[&str] = &[];
+
 pub const PAGES: &[Page] = &[
     Page {
         id: "home",
